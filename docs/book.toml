@@ -1,0 +1,7 @@
+[book]
+title = "Falcon"
+authors = ["ClaudeToProd"]
+language = "en"
+src = "src"
+
+[output.html]
