@@ -58,17 +58,90 @@ pub fn ancestor_chain(roots: &[Folder], id: &str) -> Vec<(String, String)> {
     }
 }
 
-/// Number of live items placed directly in each folder, as Eagle's sidebar
-/// shows them. Folders with no direct items are absent.
-pub fn folder_counts(items: &[Item]) -> HashMap<String, usize> {
-    let mut out = HashMap::new();
-    for i in items.iter().filter(|i| !i.is_deleted) {
-        let unique: HashSet<&String> = i.folders.iter().collect();
-        for f in unique {
-            *out.entry(f.clone()).or_default() += 1;
+#[derive(Default)]
+pub struct FolderCounts<'a> {
+    direct: HashMap<&'a str, usize>,
+    folded: HashMap<&'a str, usize>,
+}
+
+impl FolderCounts<'_> {
+    pub fn direct(&self, id: &str) -> Option<usize> {
+        self.direct.get(id).copied()
+    }
+
+    /// A closed password gate hides its badge. A collapsed row includes its
+    /// subfolders, while an expanded row shows only its direct count.
+    pub fn sidebar(&self, id: &str, folded: bool, shut: bool) -> Option<usize> {
+        if shut {
+            None
+        } else if folded {
+            self.folded.get(id).copied()
+        } else {
+            self.direct(id)
         }
     }
-    out
+}
+
+/// Count live items once per direct folder and once per collapsed subtree.
+/// Eagle counts items in protected descendants in the collapsed total.
+pub fn folder_counts<'a>(
+    items: &'a [Item],
+    roots: &'a [Folder],
+    folded: &HashSet<String>,
+) -> FolderCounts<'a> {
+    fn index<'a>(
+        roots: &'a [Folder],
+        folded: &HashSet<String>,
+        parent: Option<&'a str>,
+        parents: &mut HashMap<&'a str, &'a str>,
+    ) {
+        for f in roots {
+            if let Some(parent) = parent {
+                parents.insert(&f.id, parent);
+            }
+            let ancestor = if folded.contains(&f.id) {
+                Some(f.id.as_str())
+            } else {
+                parent
+            };
+            index(&f.children, folded, ancestor, parents);
+        }
+    }
+
+    let mut parents = HashMap::new();
+    if !folded.is_empty() {
+        index(roots, folded, None, &mut parents);
+    }
+
+    let mut counts = FolderCounts::default();
+    let mut direct_seen = HashSet::new();
+    let mut folded_seen = HashSet::new();
+    for item in items.iter().filter(|i| !i.is_deleted) {
+        direct_seen.clear();
+        folded_seen.clear();
+        for id in item.folders.iter().map(String::as_str) {
+            if !direct_seen.insert(id) {
+                continue;
+            }
+            *counts.direct.entry(id).or_default() += 1;
+            if folded.is_empty() {
+                continue;
+            }
+            let mut current = if folded.contains(id) {
+                Some(id)
+            } else {
+                parents.get(id).copied()
+            };
+            while let Some(id) = current {
+                if !folded_seen.insert(id) {
+                    break;
+                }
+                *counts.folded.entry(id).or_default() += 1;
+                current = parents.get(id).copied();
+            }
+        }
+    }
+    counts
 }
 
 /// What dropping grid items onto a sidebar folder does, after Eagle's
@@ -260,11 +333,63 @@ mod tests {
 
     #[test]
     fn folder_counts_are_direct_and_skip_trash() {
-        let (_, items) = fixture();
-        let c = folder_counts(&items);
-        assert_eq!(c["A"], 2);
-        assert_eq!(c["B"], 2);
-        assert!(!c.contains_key("C"));
+        let (roots, items) = fixture();
+        let c = folder_counts(&items, &roots, &HashSet::new());
+        assert_eq!(c.direct("A"), Some(2));
+        assert_eq!(c.direct("B"), Some(2));
+        assert_eq!(c.direct("C"), None);
+    }
+
+    #[test]
+    fn collapsed_rows_count_each_live_descendant_once() {
+        use crate::logic::test_util::{folder, item};
+
+        let roots = vec![
+            folder(
+                "A",
+                vec![folder("B", vec![folder("C", vec![])]), folder("D", vec![])],
+            ),
+            folder("E", vec![]),
+        ];
+        let items = vec![
+            item("I1", "1", &["A", "A"], &[], false, 1, 1, 1),
+            item("I2", "2", &["C", "A", "B", "D"], &[], false, 2, 1, 1),
+            item("I3", "3", &["B"], &[], false, 3, 1, 1),
+            item("I4", "4", &["C", "E"], &[], false, 4, 1, 1),
+            item("I5", "5", &["C"], &[], true, 5, 1, 1),
+        ];
+        let folded = HashSet::from(["A".into(), "B".into()]);
+        let c = folder_counts(&items, &roots, &folded);
+
+        assert_eq!(c.sidebar("A", true, false), Some(4));
+        assert_eq!(c.sidebar("B", true, false), Some(3));
+        assert_eq!(c.sidebar("A", false, false), Some(2));
+        assert_eq!(c.sidebar("B", false, false), Some(2));
+        assert_eq!(c.sidebar("C", false, false), Some(2));
+        assert_eq!(c.direct("E"), Some(1));
+    }
+
+    #[test]
+    fn collapsed_parent_includes_protected_assets_without_showing_a_shut_badge() {
+        use crate::logic::test_util::{folder, item};
+
+        let mut locked = folder("B", vec![folder("C", vec![])]);
+        locked.password = "eA==".into();
+        let roots = vec![folder("A", vec![locked])];
+        let items = vec![
+            item("I1", "1", &["B"], &[], false, 1, 1, 1),
+            item("I2", "2", &["C"], &[], false, 2, 1, 1),
+        ];
+        let folded = HashSet::from(["A".into(), "B".into()]);
+        let counts = folder_counts(&items, &roots, &folded);
+        let locked = &roots[0].children[0];
+        let shut = crate::organize::is_shut(locked, &HashSet::new());
+        assert_eq!(counts.sidebar("A", true, false), Some(2));
+        assert_eq!(counts.sidebar("A", false, false), None);
+        assert_eq!(counts.sidebar("B", true, shut), None);
+        let shut = crate::organize::is_shut(locked, &HashSet::from(["B".into()]));
+        assert_eq!(counts.sidebar("B", true, shut), Some(2));
+        assert_eq!(counts.sidebar("B", false, shut), Some(1));
     }
 }
 
