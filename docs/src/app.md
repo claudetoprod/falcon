@@ -598,7 +598,7 @@ These are the defaults. All but the arrows, Esc, Tab, Z and the viewer's C, 0, 1
 | R | On the Random page, or in a folder or smart folder sorted at random, shuffle again (no history step); the toolbar shows a Refresh button for it there, left of the filter button, as Eagle's does |
 | ⇧⌘C and ⇧⌘V | Copy the selection's tags (the tags all of them share) and paste them onto the selection (see [Copying tags](#copying-tags)). Clear Tags has no key by default, as in Eagle |
 | ⌘T and T | Open the [tag picker](#tag-picker) for the selection (or the viewer's item) at the pointer: Eagle's Organize ▸ Add Tags (`organize.tag.add`) and its bare T. T only acts when no text field has focus |
-| ⌘W | Close the viewer if it is open, otherwise the window. As with the red button, falcon keeps running in the Dock, as Eagle does on macOS: it hides (finishing any pending saves first), and clicking its Dock icon or opening it again brings the window back. ⌘Q quits (`crates/falcon-app/src/dock.rs`) |
+| ⌘W | Close the viewer if it is open, otherwise the window. As with the red button, falcon keeps running in the Dock, as Eagle does on macOS: it hides (finishing any pending saves first), and clicking its Dock icon or opening it again brings the window back. ⌘Q asks the app to quit. After any task confirmation, Falcon closes its main window and saves pending edits before exit |
 | ⌘M and ⌃⌘F | Minimise the window, and enter or leave full screen |
 | ⇧↩ | Open the selected items (or the viewer's item) in their default apps (Eagle's `view.file.opendefault`) |
 | ⌘↩ | Show the selected items (or the viewer's item) in Finder (Eagle's `view.file.openfinder`) |

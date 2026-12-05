@@ -25,6 +25,25 @@ pub(crate) struct QuitConfirm {
     pub allowed: bool,
 }
 
+impl QuitConfirm {
+    fn close(&mut self, ctx: &egui::Context) {
+        // Let eframe save and close after the current event returns.
+        self.allowed = true;
+        ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+    }
+
+    fn request(&mut self, ctx: &egui::Context, running: bool) {
+        match menu_quit(running) {
+            MenuQuit::Now => self.close(ctx),
+            MenuQuit::Ask => {
+                // The question must be seen, also when the app is hidden.
+                crate::dock::bring_to_front();
+                self.asking.get_or_insert(false);
+            }
+        }
+    }
+}
+
 /// What to do with a close request of the window.
 #[derive(Debug, PartialEq)]
 pub(crate) enum WindowClose {
@@ -89,19 +108,8 @@ impl App {
 
     /// A quit from the menu bar or its icon.
     pub(crate) fn request_quit(&mut self, ctx: &egui::Context) {
-        match menu_quit(self.any_tasks_running()) {
-            MenuQuit::Now if cfg!(target_os = "macos") => crate::dock::quit(),
-            // No application object to ask elsewhere: closing the window ends the app.
-            MenuQuit::Now => {
-                self.quit.allowed = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            MenuQuit::Ask => {
-                // The question must be seen, also when the app is hidden.
-                crate::dock::bring_to_front();
-                self.quit.asking.get_or_insert(false);
-            }
-        }
+        let running = self.any_tasks_running();
+        self.quit.request(ctx, running);
     }
 
     /// Takes the menu's Quit, draws the question, and quits once the tasks
@@ -116,8 +124,7 @@ impl App {
         match step(stopping, self.any_tasks_running()) {
             Step::Close => {
                 self.quit.asking = None;
-                self.quit.allowed = true;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                self.quit.close(ctx);
             }
             Step::Wait => {
                 egui::Modal::new(egui::Id::unique("quit-wait")).show(ctx, |ui| {
@@ -190,5 +197,23 @@ mod tests {
     fn the_menu_quit_asks_only_while_tasks_run() {
         assert_eq!(menu_quit(true), MenuQuit::Ask);
         assert_eq!(menu_quit(false), MenuQuit::Now);
+    }
+
+    #[test]
+    fn menu_quit_allows_the_root_viewport_to_close() {
+        let ctx = egui::Context::default();
+        let mut quit = QuitConfirm::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            quit.request(ui.ctx(), false);
+        });
+        output.textures_delta.clear();
+
+        assert!(quit.allowed);
+        assert_eq!(quit.asking, None);
+        assert!(
+            output.viewport_output[&egui::ViewportId::ROOT]
+                .commands
+                .contains(&egui::ViewportCommand::Close)
+        );
     }
 }

@@ -4,7 +4,7 @@
 //!
 //! The window is not closed but the app is hidden, which AppKit undoes by
 //! itself whenever the app is activated again, so no reopen handler is
-//! needed. Quit (⌘Q) never asks the window to close and still quits.
+//! needed. Quit (⌘Q) closes the window and exits the app.
 //! Preferences ▸ General can turn this off (`Prefs::keep_dock_icon`, on by
 //! default as in Eagle). Then, while the menu bar icon is shown, closing
 //! the window also takes falcon out of the Dock (it becomes an accessory
@@ -73,11 +73,6 @@ pub fn is_hidden() -> bool {
     platform::is_hidden()
 }
 
-/// Quits falcon as ⌘Q does (the menu bar icon's Quit).
-pub fn quit() {
-    platform::quit();
-}
-
 /// Calls `f` whenever the app is hidden (⌘H, the red button) or the window
 /// is minimized, on the main thread. These come as AppKit notifications
 /// because eframe draws no frames for a hidden window, so nothing in the
@@ -135,13 +130,6 @@ mod platform {
         NSApplication::sharedApplication(mtm).isHidden()
     }
 
-    pub fn quit() {
-        let Some(mtm) = MainThreadMarker::new() else {
-            return;
-        };
-        NSApplication::sharedApplication(mtm).terminate(None);
-    }
-
     /// `setActivationPolicy:` with Regular (0) or Accessory (1).
     pub fn set_in_dock(shown: bool) -> bool {
         let Some(mtm) = MainThreadMarker::new() else {
@@ -169,8 +157,6 @@ mod platform {
     pub fn is_hidden() -> bool {
         false
     }
-
-    pub fn quit() {}
 
     pub fn set_in_dock(_shown: bool) -> bool {
         false
