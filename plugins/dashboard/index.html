@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none';
+    script-src 'self' falcon-plugin://content.invalid https://falcon-plugin.content.invalid;
+    style-src 'self' falcon-plugin://content.invalid https://falcon-plugin.content.invalid;
+    img-src 'self' falcon-plugin://content.invalid https://falcon-plugin.content.invalid file: data:;
+    base-uri 'none'; form-action 'none'">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="model.js" defer></script>
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <main class="layout">
+    <header class="page-header">
+      <img src="logo.png" width="44" height="44" alt="">
+      <div class="page-heading">
+        <h1>Dashboard</h1>
+        <p id="library-name"></p>
+      </div>
+      <button id="settings-button" class="control" type="button" disabled>Settings</button>
+    </header>
+    <p id="notice" role="status" hidden></p>
+    <div id="dashboard">
+      <section id="recent" aria-labelledby="recent-heading" hidden>
+        <header class="section-header">
+          <h2 id="recent-heading">Recently Imported</h2>
+          <span id="recent-count" class="count"></span>
+          <button id="recent-view-all" class="text-button" type="button">View All <span aria-hidden="true">→</span></button>
+        </header>
+        <div id="recent-items" class="assets"></div>
+      </section>
+
+      <section id="quick" aria-labelledby="quick-heading" hidden>
+        <header class="section-header">
+          <h2 id="quick-heading">Quick Access</h2>
+          <span id="quick-count" class="count"></span>
+          <button id="quick-toggle" class="text-button" type="button" aria-expanded="false" aria-controls="pins">View All</button>
+        </header>
+        <div id="quick-cards" class="quick-cards">
+          <div id="featured"></div>
+          <div id="pins" class="pins"></div>
+        </div>
+      </section>
+
+      <section id="folders" aria-labelledby="folders-heading" hidden>
+        <header class="section-header">
+          <h2 id="folders-heading">Library Folders</h2>
+          <span id="folders-count" class="count"></span>
+        </header>
+        <div id="folder-cards" class="folders"></div>
+      </section>
+
+      <section id="overview" aria-labelledby="overview-heading" hidden>
+        <header class="section-header"><h2 id="overview-heading">Library Overview</h2></header>
+        <dl id="statistics"></dl>
+      </section>
+    </div>
+
+    <section id="item-browser" aria-labelledby="browser-heading" hidden>
+      <button class="text-button back-button" type="button" id="back">← Dashboard</button>
+      <header class="section-header">
+        <h2 id="browser-heading" tabindex="-1"></h2>
+        <span id="browser-count" class="count"></span>
+      </header>
+      <div id="browser-items" class="assets"></div>
+      <button id="more-items" class="control" type="button" hidden>Show More</button>
+    </section>
+  </main>
+
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <header class="dialog-header">
+      <h2 id="settings-heading">Dashboard Settings</h2>
+      <form method="dialog"><button class="control" type="submit" autofocus>Done</button></form>
+    </header>
+    <div class="dialog-body">
+      <fieldset>
+        <legend>Display</legend>
+        <label><input type="checkbox" name="showRecent"> Recently imported</label>
+        <label><input type="checkbox" name="showQuick"> Quick Access</label>
+        <label><input type="checkbox" name="showFolders"> Library folders</label>
+        <label><input type="checkbox" name="showOverview"> Library overview</label>
+        <label><input type="checkbox" name="showFilenames"> File names</label>
+        <label><input type="checkbox" name="showCounts"> Folder item counts</label>
+      </fieldset>
+      <fieldset>
+        <legend>Cards</legend>
+        <div class="option">
+          <label for="recent-limit">Recent item count</label>
+          <select id="recent-limit" name="recentLimit">
+            <option>5</option><option>10</option><option>15</option><option selected>20</option><option>30</option><option>50</option>
+          </select>
+        </div>
+        <div class="option">
+          <label for="recent-size">Recent thumbnail size</label>
+          <select id="recent-size" name="recentSize">
+            <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+          </select>
+        </div>
+        <div class="option">
+          <label for="folder-size">Folder card size</label>
+          <select id="folder-size" name="folderSize">
+            <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+          </select>
+        </div>
+        <div class="option">
+          <label for="cover-style">Folder covers</label>
+          <select id="cover-style" name="coverStyle">
+            <option value="mosaic">Mosaic</option><option value="single">Single Image</option><option value="classic">Folder Icon</option>
+          </select>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Featured Collection and Covers</legend>
+        <div class="option">
+          <label for="featured-choice">Featured collection</label>
+          <select id="featured-choice" name="featured"><option value="">Automatic</option></select>
+        </div>
+        <div class="option">
+          <label for="cover-folder">Custom cover folder</label>
+          <select id="cover-folder"></select>
+        </div>
+        <div class="setting-actions">
+          <button id="choose-cover" class="control" type="button">Choose Image</button>
+          <button id="clear-cover" class="control" type="button">Use Default</button>
+        </div>
+      </fieldset>
+    </div>
+  </dialog>
+
+  <dialog id="cover-picker" aria-labelledby="cover-heading">
+    <header class="dialog-header">
+      <h2 id="cover-heading">Choose a Cover</h2>
+      <form method="dialog"><button class="control" type="submit">Cancel</button></form>
+    </header>
+    <div class="dialog-body">
+      <label class="search-label" for="cover-search">Find an image</label>
+      <input id="cover-search" type="search" placeholder="Search file names" autofocus>
+      <div id="cover-items" class="assets"></div>
+      <button id="more-covers" class="control" type="button" hidden>Show More</button>
+    </div>
+  </dialog>
+</body>
+</html>
