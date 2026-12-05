@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds falcon-app in release mode and packages it for x86-64 Linux into target/linux:
 # Falcon-x86_64.AppImage (one file that runs on most distributions), Falcon-x86_64.deb
-# (installs on Debian and Ubuntu, with a menu entry) and SHA256SUMS. Both hold the same tree.
+# (installs on Debian and Ubuntu, with a menu entry) and SHA256SUMS. The optional
+# plugin window helper uses WebKitGTK 4.1 from the system.
 #
 # Run scripts/build-ffmpeg.sh first: without FFmpeg, video can't play on Linux,
 # so this refuses to go on. Needs dpkg-deb. Binaries only run on systems whose glibc is at
@@ -18,7 +19,7 @@ FFMPEG=${FFMPEG_PREFIX:-target/ffmpeg}
 [ -f "$FFMPEG/lib/libavformat.so.61" ] || { echo "No FFmpeg in $FFMPEG: run scripts/build-ffmpeg.sh first" >&2; exit 1; }
 VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 
-cargo build --release -p falcon-app
+cargo build --release -p falcon-app -p falcon-plugin-window
 
 OUT=target/linux
 TREE=$OUT/tree
@@ -27,6 +28,7 @@ mkdir -p "$TREE/usr/bin" "$TREE/usr/lib/falcon" "$TREE/usr/share/applications" "
   "$TREE/usr/share/icons/hicolor/256x256/apps"
 
 install -m 755 target/release/falcon-app "$TREE/usr/bin/falcon-app"
+install -m 755 target/release/falcon-plugin-window "$TREE/usr/lib/falcon/falcon-plugin-window"
 # Falcon opens these at run time from lib/falcon beside bin, and they find each other through $ORIGIN.
 for lib in libdav1d.so.7 libavutil.so.59 libswresample.so.5 libavfilter.so.10 libavcodec.so.61 libavformat.so.61 libswscale.so.8; do
   install -m 644 "$FFMPEG/lib/$lib" "$TREE/usr/lib/falcon/$lib"
@@ -58,7 +60,7 @@ Version: $VERSION
 Architecture: amd64
 Maintainer: ClaudeToProd <maintainers@claudetoprod.invalid>
 Depends: libc6, libasound2t64 | libasound2
-Recommends: xdg-utils
+Recommends: xdg-utils, libwebkit2gtk-4.1-0 (>= 2.38)
 Section: graphics
 Priority: optional
 Homepage: https://claudetoprod.github.io/falcon/
