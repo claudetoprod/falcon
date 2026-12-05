@@ -290,7 +290,7 @@ impl Library {
         self.write_mtime()
     }
 
-    /// Writes `item`'s `metadata.json` in place, adds it to the in-memory
+    /// Writes `item`'s `metadata.json`, adds it to the in-memory
     /// list (kept sorted by id) and records it in `mtime.json`, whose `all`
     /// becomes the item count. An open transaction records the item as it
     /// was (or as new).
@@ -468,7 +468,7 @@ fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
 /// Eagle writes compact JSON with no trailing newline.
 pub(crate) fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     let bytes = serde_json::to_vec(value).map_err(|e| Error::json(path, e))?;
-    fs::write(path, bytes).map_err(|e| Error::io(path, e))
+    craft_atomic::atomic_write(path, &bytes).map_err(|e| Error::io(path, e))
 }
 
 fn mkdir(p: &Path) -> Result<()> {
@@ -526,6 +526,31 @@ mod tests {
         let mut v: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         edit(&mut v);
         fs::write(path, serde_json::to_vec(&v).unwrap()).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn json_write_replaces_the_target_and_keeps_the_symlink() {
+        use std::io::Read;
+        use std::os::unix::fs::symlink;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(METADATA);
+        let target = dir.path().join("target.json");
+        let original = br#"{"old":"value"}"#;
+        fs::write(&target, original).unwrap();
+        symlink("target.json", &path).unwrap();
+        let mut reader = fs::File::open(&path).unwrap();
+
+        let value = serde_json::json!({"new": "value"});
+        write_json(&path, &value).unwrap();
+
+        assert_eq!(fs::read_link(&path).unwrap(), Path::new("target.json"));
+        assert_eq!(fs::read(&target).unwrap(), br#"{"new":"value"}"#);
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, original);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
     }
 
     #[test]

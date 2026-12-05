@@ -125,7 +125,7 @@ Every screenshot here is the real app at work on public-domain art. The credits 
 
 **On Linux,** download the [AppImage](https://claudetoprod.github.io/falcon/#linux) (any distribution) or the [.deb](https://claudetoprod.github.io/falcon/#deb) (Ubuntu, Debian). Some features aren't on Linux yet; the download page lists them.
 
-**To build it,** you need Rust 1.89 or newer. On Debian or Ubuntu, also run `sudo apt install pkg-config libasound2-dev`. Video on Linux needs FFmpeg from `scripts/build-ffmpeg.sh`, which also takes `nasm`, `zlib1g-dev` and `python3-venv`. On Windows, use Rust for MSVC with Visual Studio's C++ build tools, and run the two scripts in an MSYS2 UCRT64 shell; the download page lists the packages.
+**To build it,** you need Rust 1.95 or newer. On Debian or Ubuntu, also run `sudo apt install pkg-config libasound2-dev`. Video on Linux needs FFmpeg from `scripts/build-ffmpeg.sh`, which also takes `nasm`, `zlib1g-dev` and `python3-venv`. On Windows, use Rust for MSVC with Visual Studio's C++ build tools, and run the two scripts in an MSYS2 UCRT64 shell; the download page lists the packages.
 
 ```sh
 git clone https://github.com/claudetoprod/falcon

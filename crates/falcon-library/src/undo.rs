@@ -781,6 +781,36 @@ mod tests {
     }
 
     #[test]
+    fn failed_flush_keeps_pending_metadata_for_retry() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut lib, _, _) = setup(tmp.path());
+        let path = lib.root().join("metadata.json");
+        let original = fs::read(&path).unwrap();
+        lib.set_write_mode(WriteMode::Batched).unwrap();
+        lib.create_folder(None, "Pending").unwrap();
+
+        // A directory at the destination prevents the staged file from replacing it.
+        fs::remove_file(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+        let before = fs::read_dir(lib.root()).unwrap().count();
+        assert!(
+            matches!(lib.flush(), Err(crate::Error::Io { path: failed, .. }) if failed == path)
+        );
+        assert!(path.is_dir());
+        assert_eq!(fs::read_dir(lib.root()).unwrap().count(), before);
+        assert!(lib.has_pending_writes());
+
+        fs::remove_dir(&path).unwrap();
+        fs::write(&path, original).unwrap();
+        assert!(lib.flush().unwrap().metadata);
+        assert!(!lib.has_pending_writes());
+        assert_eq!(
+            fs::read(path).unwrap(),
+            serde_json::to_vec(&lib.metadata).unwrap()
+        );
+    }
+
+    #[test]
     fn dropping_a_batched_library_flushes() {
         let tmp = tempfile::tempdir().unwrap();
         let (mut lib, a, _) = setup(tmp.path());

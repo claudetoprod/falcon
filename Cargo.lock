@@ -1369,6 +1369,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "craft-atomic"
+version = "0.1.0"
+source = "git+https://github.com/storytold/craft-libs?rev=1b34eba41e62138fc2438d2734523b302840b45d#1b34eba41e62138fc2438d2734523b302840b45d"
+dependencies = [
+ "rustix 1.1.5",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2100,6 +2108,7 @@ dependencies = [
  "blake3",
  "brotli-decompressor",
  "chrono",
+ "craft-atomic",
  "encoding_rs",
  "falcon-ffmpeg",
  "falcon-ifc",

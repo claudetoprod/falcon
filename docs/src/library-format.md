@@ -309,7 +309,7 @@ falcon keeps a real history. `Library::begin_transaction(label)` starts recordin
 
 `Library::set_write_mode(WriteMode::Batched)` makes the item, `mtime.json`, `metadata.json`, `tags.json` and `saved-filters.json` writers mark what is dirty instead of writing. `Library::flush()` then writes each dirty item once, `mtime.json` once, and each library-wide file once, and returns a `FlushReport`. Because every writer serialises the whole in-memory value, the bytes after a flush are the ones immediate mode would have written last. When `mtime.json` or `metadata.json` was written, `FlushReport::wants_backup()` is true, and the app schedules a backup, as Eagle backs up after rewriting `mtime.json` (falcon also counts a metadata write, inferred harmless: the backup is skipped when the size is unchanged). The flush itself takes no backup. File renames and permanent deletes still happen at once. An item deleted before the flush is skipped. If a write fails, the pending set is kept for the next flush. Dropping a batched library with pending writes flushes it, ignoring errors. `WriteMode::Immediate` is the default, used by the CLI, the server and the tests. Switching back to it flushes first.
 
-falcon writes JSON files in place rather than through a temporary file, as before.
+Falcon saves each JSON file with Storytold’s `craft-atomic`. It writes the complete record to a temporary file in the same directory, then replaces the previous file. If replacement fails, the previous file stays intact. A batch saves several files in sequence, so an interruption can leave some records at their previous version.
 
 ## Export (`.eaglepack`)
 
