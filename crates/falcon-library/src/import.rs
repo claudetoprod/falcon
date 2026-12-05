@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::{Error, Result};
-use crate::library::Library;
+use crate::library::{Library, write_json};
 use crate::model::Item;
 use crate::{
     exif, fontmeta, fontpreview, ids, keywords, media, palette, tempo, thumbnail, waveform, weblink,
@@ -392,31 +392,36 @@ impl Library {
         }
         item.id = id;
         let dest = item.info_dir(self.root());
-        fs::create_dir_all(&dest).map_err(|e| Error::io(&dest, e))?;
-        let moved = (|| -> Result<()> {
-            for entry in fs::read_dir(dir.path()).map_err(|e| Error::io(dir.path(), e))? {
-                let entry = entry.map_err(|e| Error::io(dir.path(), e))?;
-                let to = dest.join(entry.file_name());
-                // A rename can't cross volumes; copy then.
-                if fs::rename(entry.path(), &to).is_err() {
-                    fs::copy(entry.path(), &to).map_err(|e| Error::io(&to, e))?;
-                    if let Ok(m) = fs::metadata(entry.path()) {
-                        let _ = filetime::set_file_times(
-                            &to,
-                            FileTime::from_last_access_time(&m),
-                            FileTime::from_last_modification_time(&m),
-                        );
-                    }
+        let images = self.root().join("images");
+        fs::create_dir_all(&images).map_err(|e| Error::io(&images, e))?;
+        // Prepare the complete item on the library volume before exposing its .info folder.
+        let pending = tempfile::Builder::new()
+            .prefix(".falcon-import-")
+            .tempdir_in(&images)
+            .map_err(|e| Error::io(&images, e))?;
+        for entry in fs::read_dir(dir.path()).map_err(|e| Error::io(dir.path(), e))? {
+            let entry = entry.map_err(|e| Error::io(dir.path(), e))?;
+            let to = pending.path().join(entry.file_name());
+            // A rename can't cross volumes; copy then.
+            if fs::rename(entry.path(), &to).is_err() {
+                fs::copy(entry.path(), &to).map_err(|e| Error::io(&to, e))?;
+                if let Ok(m) = fs::metadata(entry.path()) {
+                    let _ = filetime::set_file_times(
+                        &to,
+                        FileTime::from_last_access_time(&m),
+                        FileTime::from_last_modification_time(&m),
+                    );
                 }
             }
-            item.modification_time = match added_at {
-                Some(t) => t,
-                None => self.next_import_time(now_ms()),
-            };
-            item.last_modified = now_ms().max(item.modification_time);
-            self.register_item(item.clone())
-        })();
-        match moved {
+        }
+        item.modification_time = match added_at {
+            Some(t) => t,
+            None => self.next_import_time(now_ms()),
+        };
+        item.last_modified = now_ms().max(item.modification_time);
+        write_json(&pending.path().join("metadata.json"), &item)?;
+        fs::rename(pending.path(), &dest).map_err(|e| Error::io(&dest, e))?;
+        match self.record_item(item.clone()) {
             Ok(()) => Ok(item.id),
             Err(e) => {
                 let _ = fs::remove_dir_all(&dest);
@@ -953,6 +958,45 @@ fn now_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn batched_import_can_reopen_before_the_index_is_flushed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("T.library");
+        let index = root.join("mtime.json");
+        let mut lib = Library::create(&root).unwrap();
+        lib.set_write_mode(crate::undo::WriteMode::Batched).unwrap();
+        let src = tmp.path().join("note.txt");
+        fs::write(&src, b"imported text").unwrap();
+        let id = lib.import_file(&src, &ImportOptions::default()).unwrap();
+        let original = lib.item(&id).unwrap().original_path(&root);
+        assert_eq!(fs::read(&original).unwrap(), b"imported text");
+
+        // Reopen what is on disk without letting drop flush the index.
+        let reopened = Library::open(&root).unwrap();
+        assert!(reopened.skipped.is_empty(), "{:?}", reopened.skipped);
+        let item = reopened.item(&id).unwrap();
+        assert_eq!(item.original_path(&root), original);
+        assert_eq!(reopened.mtime.all, Some(0));
+        assert_eq!(fs::read_dir(root.join("images")).unwrap().count(), 1);
+
+        let saved_index = tmp.path().join("mtime.json");
+        fs::rename(&index, &saved_index).unwrap();
+        fs::create_dir(&index).unwrap();
+        assert!(matches!(lib.flush(), Err(Error::Io { path, .. }) if path == index));
+        fs::remove_dir(&index).unwrap();
+        fs::rename(&saved_index, &index).unwrap();
+
+        let reopened = Library::open(&root).unwrap();
+        assert_eq!(reopened.item(&id).unwrap(), item);
+        assert_eq!(reopened.mtime.all, Some(0));
+
+        assert!(lib.has_pending_writes());
+        assert!(lib.flush().unwrap().mtime);
+        let reopened = Library::open(&root).unwrap();
+        assert_eq!(reopened.mtime.entries, [(id, item.last_modified)]);
+        assert_eq!(reopened.mtime.all, Some(1));
+    }
 
     fn import(file: &str, bytes: &[u8], opts: &ImportOptions) -> Item {
         import_with_thumb(file, bytes, opts).0

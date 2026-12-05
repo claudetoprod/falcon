@@ -295,13 +295,18 @@ impl Library {
     /// becomes the item count. An open transaction records the item as it
     /// was (or as new).
     pub(crate) fn register_item(&mut self, item: Item) -> Result<()> {
-        self.journal_item(&item.id);
         match self.write_mode {
             WriteMode::Immediate => write_json(&item.info_dir(&self.root).join(METADATA), &item)?,
             WriteMode::Batched => {
                 self.dirty.items.insert(item.id.clone());
             }
         }
+        self.record_item(item)
+    }
+
+    /// Records an item after its metadata is saved or marked for a later write.
+    pub(crate) fn record_item(&mut self, item: Item) -> Result<()> {
+        self.journal_item(&item.id);
         let stamp = item.last_modified;
         match self.mtime.entries.iter_mut().find(|(id, _)| *id == item.id) {
             Some(entry) => entry.1 = stamp,
