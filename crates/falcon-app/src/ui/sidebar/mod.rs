@@ -3,7 +3,7 @@
 pub(crate) mod folders;
 mod task_status;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::PathBuf;
 
 use eframe::egui::{
@@ -17,7 +17,7 @@ use falcon_library::smart::SmartFolder;
 use crate::app::{Action, App, Confirm, DragFolder, DragItems, DragQuick, Switch};
 use crate::icons as ic;
 use crate::locale::{tr, tr_key, trf};
-use crate::logic::{self, NavCounts, Scope};
+use crate::logic::{self, FolderCounts, NavCounts, Scope};
 use crate::theme::{self as t, font};
 use crate::ui::widgets::{galley, icon, icon_button, window_drag};
 
@@ -33,7 +33,7 @@ pub(crate) struct SidebarKeys {
 }
 
 pub(crate) struct SidebarCtx<'a> {
-    pub(crate) folder_counts: &'a HashMap<String, usize>,
+    pub(crate) folder_counts: &'a FolderCounts<'a>,
     pub(crate) nav: &'a NavCounts,
     /// Ids pinned to Quick Access.
     pub(crate) quick: &'a HashSet<String>,
@@ -638,7 +638,13 @@ impl App {
             Pos2::new(full.left(), lib_row.bottom() + 6.0),
             Pos2::new(full.right() - 1.0, filter_rect.top() - 8.0),
         );
-        let folder_counts = logic::folder_counts(lib.items());
+        let no_folded = HashSet::new();
+        let folded = if self.prefs.sidebar_counts && self.ws.folder_filter.trim().is_empty() {
+            &self.ws.collapsed
+        } else {
+            &no_folded
+        };
+        let folder_counts = logic::folder_counts(lib.items(), &lib.metadata.folders, folded);
         let nav = logic::nav_counts(
             lib.items(),
             &lib.metadata.folders,
@@ -705,7 +711,7 @@ impl App {
                                 ic::FOLDER,
                                 f.name.clone(),
                                 Scope::Folder(id.to_string()),
-                                cx.folder_counts.get(id).copied().unwrap_or(0),
+                                cx.folder_counts.direct(id).unwrap_or(0),
                             )
                         };
                         let active = self.ws.scope == scope;
@@ -1000,9 +1006,8 @@ impl App {
             .row(crate::ui::sidebar::folders::Tree::Folders, &f.id);
         let count = cx
             .folder_counts
-            .get(&f.id)
-            .copied()
-            .filter(|_| !shut && self.prefs.sidebar_counts);
+            .sidebar(&f.id, has_children && !open, shut)
+            .filter(|_| self.prefs.sidebar_counts);
         let (glyph, tint) = App::folder_look(f, open);
         let renaming = self.ws.renaming.as_ref().is_some_and(|(id, _)| *id == f.id);
         let label = if renaming { "" } else { f.name.as_str() };
