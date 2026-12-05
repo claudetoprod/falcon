@@ -169,6 +169,7 @@ pub struct App {
     pub(crate) menu_bar: crate::menu::Bar,
     /// The open library's actions, their panel and editor (`actions/`).
     pub(crate) user_actions: crate::actions::ActionsState,
+    pub(crate) plugins: crate::plugins::State,
     /// Layouts remembered per view, the fallback from before, and the
     /// display options (see `ui/toolbar/layout_panel.rs`).
     pub(crate) layouts: HashMap<String, Layout>,
@@ -302,6 +303,7 @@ impl App {
             hover_media: Default::default(),
             shell: Default::default(),
             menu_bar: Default::default(),
+            plugins: Default::default(),
             user_actions: Default::default(),
             layouts: HashMap::new(),
             legacy_layout: None,
@@ -440,6 +442,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        self.plugins.close_gracefully();
         // Unpacked web archives don't outlive falcon.
         crate::web_archive::remove_own();
     }
@@ -467,6 +470,7 @@ impl eframe::App for App {
                 crate::dock::CAN_HIDE,
             );
             if action != crate::dock::CloseAction::Quit && crate::dock::keep_running_hidden() {
+                self.plugins.close_gracefully();
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 if action == crate::dock::CloseAction::HideFromDock {
                     crate::dock::set_in_dock(false);
@@ -504,6 +508,9 @@ impl eframe::App for App {
             self.draw(ui, frame);
         }
         self.quit_dialog(&ctx);
+        if !ctx.input(|i| i.viewport().close_requested()) {
+            self.plugins_tick();
+        }
         // The web page sits over the viewer only in frames that asked for it.
         self.web.sync(&ctx, frame);
         self.page_shots_tick(&ctx);

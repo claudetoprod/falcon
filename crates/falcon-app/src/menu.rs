@@ -217,6 +217,7 @@ pub fn enabled(cmd: Command, s: &State) -> bool {
         C::AddToFolders | C::AddToFolder | C::FolderPanel => any || (s.library && s.viewer),
         // Eagle hides the Actions button on the All Tags page.
         C::ActionsPanel => s.library && s.page != Some(Page::AllTags),
+        C::PluginsPanel => grid,
         C::FolderPasswordNew => grid && s.scope == ScopeKind::Folder && !s.folder_password,
         C::FolderPasswordChange | C::FolderPasswordRemove => {
             grid && s.scope == ScopeKind::Folder && s.folder_password

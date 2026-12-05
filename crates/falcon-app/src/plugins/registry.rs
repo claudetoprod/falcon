@@ -1,0 +1,303 @@
+//! Local Eagle window projects. Registration stores a reference to the source folder.
+
+use std::fs;
+use std::io::{self, Write};
+use std::path::{Component, Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct Project {
+    pub root: PathBuf,
+    pub manifest: Manifest,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct Manifest {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub main: WindowEntry,
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct WindowEntry {
+    pub url: String,
+    #[serde(default = "default_width")]
+    pub width: u32,
+    #[serde(default = "default_height")]
+    pub height: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_width: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_height: Option<u32>,
+    #[serde(flatten)]
+    pub other: Map<String, Value>,
+}
+
+fn default_width() -> u32 {
+    800
+}
+fn default_height() -> u32 {
+    600
+}
+
+fn project_file(root: &Path, relative: &Path) -> Result<PathBuf, String> {
+    let file = relative
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", relative.display()))?;
+    if !file.starts_with(root) || !file.is_file() {
+        return Err(format!(
+            "Choose a regular file inside the plugin folder: {}",
+            relative.display()
+        ));
+    }
+    Ok(file)
+}
+
+impl Project {
+    pub fn read(folder: &Path) -> Result<Self, String> {
+        let root = folder
+            .canonicalize()
+            .map_err(|e| format!("{}: {e}", folder.display()))?;
+        let file = project_file(&root, &root.join("manifest.json"))?;
+        let manifest: Manifest =
+            serde_json::from_reader(fs::File::open(file).map_err(|e| e.to_string())?)
+                .map_err(|e| format!("Invalid window plugin manifest: {e}"))?;
+        if [manifest.id.as_str(), &manifest.name, &manifest.version]
+            .iter()
+            .any(|s| s.trim().is_empty())
+        {
+            return Err("The plugin needs an id, a name and a version.".into());
+        }
+        if manifest
+            .main
+            .other
+            .get("serviceMode")
+            .is_some_and(|v| v != &Value::Bool(false))
+        {
+            return Err(
+                "Falcon supports window plugins. This project requests a background service."
+                    .into(),
+            );
+        }
+        let platform = match std::env::consts::OS {
+            "macos" => "mac",
+            "windows" => "win",
+            other => other,
+        };
+        let arch = match std::env::consts::ARCH {
+            "aarch64" => "arm64",
+            "x86_64" => "x64",
+            other => other,
+        };
+        for (key, current) in [("platform", platform), ("arch", arch)] {
+            if let Some(v) = manifest.other.get(key)
+                && v != "all"
+                && v != current
+            {
+                return Err(format!(
+                    "This plugin requires {key} {v}. This device uses {current}."
+                ));
+            }
+        }
+        let mut manifest = manifest;
+        let url = &manifest.main.url;
+        if url.starts_with("//") || url.contains([':', '\\', '?', '#']) {
+            return Err("main.url must name a local HTML file in the plugin folder.".into());
+        }
+        let relative = Path::new(url.trim_start_matches('/'));
+        if relative
+            .components()
+            .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+            || !relative
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
+                })
+        {
+            return Err("main.url must name a local HTML file in the plugin folder.".into());
+        }
+        project_file(&root, &root.join(relative))?;
+        manifest.main.url = relative
+            .components()
+            .filter_map(|c| match c {
+                Component::Normal(s) => s.to_str(),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        Ok(Self { root, manifest })
+    }
+}
+
+pub(super) struct Registry {
+    dir: PathBuf,
+    projects: Vec<Project>,
+}
+
+impl Registry {
+    pub fn load() -> Result<Self, String> {
+        let dir =
+            eframe::storage_dir("Falcon").ok_or("Cannot locate Falcon's application data.")?;
+        Self::from_dir(dir.join("plugins"))
+    }
+
+    fn from_dir(dir: PathBuf) -> Result<Self, String> {
+        let mut registry = Self {
+            dir,
+            projects: Vec::new(),
+        };
+        let files = match fs::read_dir(registry.dir.join("projects")) {
+            Ok(files) => files,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(registry),
+            Err(e) => return Err(e.to_string()),
+        };
+        for file in files {
+            let path = file.map_err(|e| e.to_string())?.path();
+            if path.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            // Keep a missing or moved project visible so its owner can remove it.
+            match fs::File::open(&path).and_then(|f| Ok(serde_json::from_reader::<_, Project>(f)?))
+            {
+                Ok(p) if registry.record_path(&p.manifest.id) == path => registry.projects.push(p),
+                _ => crate::errlog::error(&format!(
+                    "Invalid plugin registration: {}",
+                    path.display()
+                )),
+            }
+        }
+        registry.sort();
+        Ok(registry)
+    }
+
+    fn record_path(&self, id: &str) -> PathBuf {
+        self.dir
+            .join("projects")
+            .join(format!("{}.json", blake3::hash(id.as_bytes()).to_hex()))
+    }
+
+    pub fn storage_dir(&self, id: &str) -> PathBuf {
+        self.dir
+            .join("storage")
+            .join(blake3::hash(id.as_bytes()).to_hex().as_str())
+    }
+
+    pub fn projects(&self) -> &[Project] {
+        &self.projects
+    }
+
+    pub fn import(&mut self, folder: &Path) -> Result<(), String> {
+        let project = Project::read(folder)?;
+        let path = self.record_path(&project.manifest.id);
+        let parent = self.dir.join("projects");
+        fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+        // One record per ID lets two Falcon instances import different projects independently.
+        let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+        serde_json::to_writer(&mut stage, &project).map_err(|e| e.to_string())?;
+        stage.flush().map_err(|e| e.to_string())?;
+        if let Err(e) = stage.persist_noclobber(&path) {
+            if e.error.kind() != io::ErrorKind::AlreadyExists {
+                return Err(e.error.to_string());
+            }
+            let old: Project =
+                serde_json::from_reader(fs::File::open(&path).map_err(|e| e.to_string())?)
+                    .map_err(|e| e.to_string())?;
+            if old.root != project.root {
+                return Err(format!(
+                    "A different project uses plugin id {}. Remove it before importing this folder.",
+                    project.manifest.id
+                ));
+            }
+            e.file.persist(&path).map_err(|e| e.error.to_string())?;
+        }
+        self.projects
+            .retain(|p| p.manifest.id != project.manifest.id);
+        self.projects.push(project);
+        self.sort();
+        Ok(())
+    }
+
+    fn sort(&mut self) {
+        self.projects.sort_by(|a, b| {
+            a.manifest
+                .name
+                .cmp(&b.manifest.name)
+                .then_with(|| a.manifest.id.cmp(&b.manifest.id))
+        });
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<(), String> {
+        match fs::remove_file(self.record_path(id)) {
+            Ok(()) => (),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.to_string()),
+        }
+        self.projects.retain(|p| p.manifest.id != id);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn project(path: &Path, id: &str, main: Value) {
+        fs::create_dir_all(path).unwrap();
+        fs::write(path.join("index.html"), "<title>Plugin</title>").unwrap();
+        let manifest = serde_json::json!({"id":id,"version":"1","name":"Demo","main":main});
+        fs::write(path.join("manifest.json"), manifest.to_string()).unwrap();
+    }
+
+    #[test]
+    fn registration_survives_restart_and_keeps_the_source_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("first");
+        let copy = tmp.path().join("second");
+        let state = tmp.path().join("state");
+        for dir in [&source, &copy] {
+            project(dir, "demo", serde_json::json!({"url":"./index.html"}));
+        }
+        let mut r = Registry::from_dir(state.clone()).unwrap();
+        r.import(&source).unwrap();
+        r.import(&source).unwrap();
+        assert!(r.import(&copy).is_err());
+        let mut r = Registry::from_dir(state.clone()).unwrap();
+        assert_eq!(r.projects().len(), 1);
+        assert_eq!(r.projects()[0].manifest.main.url, "index.html");
+        assert_eq!(r.projects()[0].root, source.canonicalize().unwrap());
+        r.remove("demo").unwrap();
+        assert!(Registry::from_dir(state).unwrap().projects().is_empty());
+        assert!(source.join("index.html").is_file());
+    }
+
+    #[test]
+    fn import_rejects_nonlocal_pages_and_service_plugins() {
+        let tmp = tempfile::tempdir().unwrap();
+        for entry in [
+            serde_json::json!({"url":"../index.html"}),
+            serde_json::json!({"url":"https://example.org/index.html"}),
+            serde_json::json!({"url":"index.html","serviceMode":true}),
+        ] {
+            project(tmp.path(), "demo", entry);
+            assert!(Project::read(tmp.path()).is_err());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn entry_symlink_must_stay_in_the_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("plugin");
+        project(&source, "demo", serde_json::json!({"url":"page.html"}));
+        fs::write(tmp.path().join("other.html"), "").unwrap();
+        std::os::unix::fs::symlink("../other.html", source.join("page.html")).unwrap();
+        assert!(Project::read(&source).is_err());
+    }
+}

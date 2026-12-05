@@ -125,7 +125,9 @@ Every screenshot here is the real app at work on public-domain art. The credits 
 
 **On Linux,** download the [AppImage](https://claudetoprod.github.io/falcon/#linux) (any distribution) or the [.deb](https://claudetoprod.github.io/falcon/#deb) (Ubuntu, Debian). Some features aren't on Linux yet; the download page lists them.
 
-**To build it,** you need Rust 1.95 or newer. On Debian or Ubuntu, also run `sudo apt install pkg-config libasound2-dev`. Video on Linux needs FFmpeg from `scripts/build-ffmpeg.sh`, which also takes `nasm`, `zlib1g-dev` and `python3-venv`. On Windows, use Rust for MSVC with Visual Studio's C++ build tools, and run the two scripts in an MSYS2 UCRT64 shell; the download page lists the packages.
+Local plugin windows on Linux require WebKitGTK 4.1. On Debian or Ubuntu, install `libwebkit2gtk-4.1-0` to use these windows. Falcon can open a library without this package. On Windows, plugin windows use the Microsoft Edge WebView2 Runtime.
+
+**To build it,** you need Rust 1.95 or newer. On Debian or Ubuntu, also run `sudo apt install pkg-config libasound2-dev`. Install `libwebkit2gtk-4.1-dev` to build the Linux plugin window helper. Video on Linux needs FFmpeg from `scripts/build-ffmpeg.sh`, which also takes `nasm`, `zlib1g-dev` and `python3-venv`. On Windows, use Rust for MSVC with Visual Studio's C++ build tools, and run the two scripts in an MSYS2 UCRT64 shell; the download page lists the packages.
 
 ```sh
 git clone https://github.com/claudetoprod/falcon
@@ -136,6 +138,8 @@ scripts/package-macos.sh                   # macOS: build the .dmg in target/mac
 scripts/package-linux.sh                   # Linux: build the AppImage and .deb in target/linux
 scripts/package-windows.sh                 # Windows: build the installer and portable zip in target/windows
 ```
+
+On Linux, run `cargo build --release -p falcon-plugin-window` before you open a plugin window from a release build.
 
 The `falcon` command-line tool creates a library, imports files into it, describes it and serves its HTTP API:
 
@@ -157,6 +161,7 @@ cargo run -p falcon -- serve ~/Pictures/Inspiration.library     # local HTTP API
 | `falcon-pdf` | PDF pages, text, search and selection through macOS's PDFKit, used by the app's PDF reader |
 | `falcon-clip` | AI Search: on-device CLIP embeddings through candle, the model's download, the index and its worker |
 | `falcon-app` | The desktop app, drawn with egui |
+| `falcon-plugin-window` | The native window for a local HTML plugin |
 | `falcon` | The command-line tool |
 
 - **Plain files:** a library is a folder of plain files: one `metadata.json` per item, next to the original file and its thumbnail. There is no database to corrupt, and you can back a library up with any copy tool.

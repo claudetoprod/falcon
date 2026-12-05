@@ -536,7 +536,7 @@ These are the defaults. All but the arrows, Esc, Tab, Z and the viewer's C, 0, 1
 | ⌘⌫ or ⌦ | Move to the Trash, or delete permanently when in the Trash; the next item is then selected. On the All Tags page, with a group open, it deletes the group when the tag sidebar has the arrow keys (asking first if it holds tags), or takes the picked tags out of the group otherwise, as Eagle does |
 | ⌘R (or F2) | Rename the selected item in the inspector, or open the Rename dialog for several |
 | ⌘D | Duplicate the selected item (or the viewer's) |
-| ⇧⌘J and F | Add to Folders… for the selection or the viewer's item. ⇧⌘J (`find.add.to`) opens the Save / Cancel dialog; the bare F (`organize.folder.panel`), which only acts when no text field has focus, and Eagle's own `organize.folder.add` id (unbound) open the tabbed panel. Eagle's P (Plugins) has no counterpart: falcon has no plugins |
+| ⇧⌘J and F | Add to Folders… for the selection or the viewer's item. ⇧⌘J (`find.add.to`) opens the Save / Cancel dialog; the bare F (`organize.folder.panel`), which only acts when no text field has focus, and Eagle's own `organize.folder.add` id (unbound) open the tabbed panel. P opens the Plugins menu in the library grid |
 | G | Open the Actions panel (`organize.actions.panel`), as Eagle's G does; also the toolbar's Actions button (see [Actions](actions.md)) |
 | ⇧D | Add the selection to the last used folder |
 | ⌥⌘T and ⇧⌥⌘T | Custom thumbnail for the item from a file, or from the clipboard |
@@ -629,6 +629,14 @@ These are the defaults. All but the arrows, Esc, Tab, Z and the viewer's C, 0, 1
 | F5 | In the text viewer, read the file again (not while typing) |
 | ⌘-click | On a link in the text viewer, open it in the browser |
 | R and ⇧R, S and H | With a PDF in the viewer, turn the pages clockwise or anticlockwise (view only), pick the text selection or hand tool |
+
+## Local Window Plugins
+
+Use the puzzle button in the library toolbar, or press **P** in the library grid. Select **Import Local Project…** and choose the folder that contains the plugin's `manifest.json`. Falcon adds the project to the Plugins menu and remembers its source folder across restarts. Select its name to open the plugin. Choose **Remove Local Project** to remove its registration. The project files stay in their folder.
+
+Dashboard is an optional example in `plugins/dashboard` in the Falcon source tree. Import that folder and select **Dashboard**. The window shows recent imports, pinned folders and library folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules. The dashboard settings apply to the plugin window.
+
+Falcon checks library and folder locks before it returns records or thumbnails. The plugin window closes when you switch libraries, lock Falcon, or restrict access to a folder. Reopen the plugin from the toolbar to use it with the active library. Falcon supports local HTML window plugins that use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
 
 ## Saving
 
@@ -1333,6 +1341,8 @@ It listens on `http://127.0.0.1:41610/mcp`. The first port can be changed, and i
 **Folders with a password.** There is no tool to unlock one, even if it is unlocked in the window. It appears in `list_folders` with only its id, name and `locked: true`. Its subfolders and items, including items also in other folders, behave as if they didn't exist for every tool, and they aren't counted. Passwords and hints are never sent.
 
 ## Running it
+
+On Linux, install the WebKitGTK 4.1 development files and run `cargo build -p falcon-plugin-window` to enable local plugin windows in a debug build.
 
 ```sh
 cargo run -p falcon-app -- path/to/Some.library [ITEM…|FILE…]

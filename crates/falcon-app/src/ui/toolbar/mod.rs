@@ -172,14 +172,7 @@ impl App {
             }
             ix -= 26.0;
         }
-        icon_button(
-            ui,
-            Pos2::new(ix, cy),
-            ic::PUZZLE_PIECE,
-            18.0,
-            false,
-            tr("Plugins"),
-        );
+        self.plugins_button(ui, Pos2::new(ix, cy));
         let icons_left = ix - 20.0;
 
         egui::Popup::menu(&layout)

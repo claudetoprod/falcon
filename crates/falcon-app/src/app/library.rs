@@ -193,6 +193,7 @@ impl App {
             }
             None => return,
         };
+        self.plugins.active_workspace_changed(self.ws.lib.as_ref());
         let ai_run = crate::actions::ai::background::settle_closing(&mut closed);
         if let Err(e) = closed.flush_and_backup() {
             self.flash_error(trf("Could not save: {e}", &[("e", &e)]));
@@ -207,6 +208,7 @@ impl App {
     /// Points the HTTP API at the shown library: swaps it into the running
     /// server, starts one if none runs, or stops it when nothing is open.
     pub(crate) fn serve_active(&mut self) {
+        self.plugins.active_workspace_changed(self.ws.lib.as_ref());
         match (&self.server, self.ws.lib.clone()) {
             (Some(h), Some(lib)) => {
                 h.set_library(lib);
@@ -231,6 +233,7 @@ impl App {
         if now == was {
             return;
         }
+        self.plugins.close_all();
         let existing = self.position_of(&now);
         match Library::open_or_restore(&was) {
             Ok((back, restored)) => {
@@ -384,6 +387,7 @@ impl App {
         if !self.lock.lock(self.prefs.app_lock.as_ref()) {
             return;
         }
+        self.plugins.close_all();
         self.video.keep_only(None);
         self.audio.stop();
         self.prefs_window.close();

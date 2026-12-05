@@ -196,6 +196,8 @@ The core words, so every file uses one term for one thing.
 - "{hex}  ·  {ratio}%\nClick for colour values, right-click to find similar colours", the inspector palette swatch's tooltip after its clicks were swapped to match Eagle (machine-written).
 - "Save (Enter, ⇧C, ⌘S)", the crop tool's Save tooltip with Eagle's ⌘S added; only the key list changed (machine-written).
 
+- Machine translations cover the Plugins menu, its shortcut, and the import and removal messages. They also cover window errors, including a missing helper or WebKitGTK runtime on Linux.
+
 ## Reviewed
 
 Nothing yet.

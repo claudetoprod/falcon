@@ -260,7 +260,7 @@ cargo run --release -p falcon-app</pre>
 scripts/package-macos.sh</pre>
         </div>
         <div class="card" id="build-linux"><h4>Linux</h4>
-          <p><strong>Needs</strong> these packages (Debian and Ubuntu names; other distributions use their own). FFmpeg plays video on Linux, so it is built first.</p>
+          <p><strong>Needs</strong> these packages on Debian or Ubuntu. The optional plugin window helper requires WebKitGTK 4.1. FFmpeg plays video on Linux.</p>
           <pre>sudo apt install pkg-config libasound2-dev \
   nasm zlib1g-dev python3-venv</pre>
           <p><strong>Build and run</strong></p>
@@ -268,7 +268,10 @@ scripts/package-macos.sh</pre>
 cd falcon
 scripts/build-ffmpeg.sh
 cargo run --release -p falcon-app</pre>
-          <p><strong>Package it</strong> Make <code>Falcon-x86_64.AppImage</code> and <code>Falcon-x86_64.deb</code> in <code>target/linux</code>:</p>
+          <p><strong>Local plugin windows</strong> Install the WebKitGTK development package and build the helper before you open a plugin from a source build.</p>
+          <pre>sudo apt install libwebkit2gtk-4.1-dev
+cargo build --release -p falcon-plugin-window</pre>
+          <p><strong>Package it</strong> Install the WebKitGTK development package to include the helper. This script puts both packages in <code>target/linux</code>.</p>
           <pre>scripts/package-linux.sh</pre>
         </div>
         <div class="card" id="build-windows"><h4>Windows</h4>
@@ -517,7 +520,7 @@ tags:    2</pre>
         <tr><th scope="row">Cloud models: OpenAI, Anthropic, Google Gemini, DeepSeek and Tongyi Qwen</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Keys are kept in the macOS Keychain; Windows and Linux have no key store yet</td></tr>
         <tr><th scope="row">AI steps in Actions: auto-tag, and write a description into the notes</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">With a local model on Windows and Linux</td></tr>
         <tr><th scope="row">MCP server: lets AI assistants use your library</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">Built in, off until you turn it on</td></tr>
-        <tr><th scope="row">Plugins</th><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">No plugin system yet. Six extensions are built in instead: Actions, Export in Format, Combine Images, the MCP server, AI Models and AI Search</td></tr>
+        <tr><th scope="row">Local window plugins</th><td class="y" title="Supported">✓</td><td title="Native check pending">Pending</td><td class="y" title="Supported">✓</td><td class="note">Import a local Eagle-style window project with the Plugins button. Dashboard is an optional project. Other Eagle plugin types require additional support.</td></tr>
         </tbody>
         </table></div>
       <p class="fine">✓ works · ◐ partly · — not yet. The Windows and Linux columns follow the code and the docs; on Windows only Windows 11 has been tried by hand.</p>

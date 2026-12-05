@@ -56,6 +56,7 @@ mod open_files;
 mod open_with;
 mod organize;
 mod page_shot;
+mod plugins;
 mod prefs;
 mod progress_eta;
 mod psd_status;
@@ -102,6 +103,14 @@ fn attach_console() {
 }
 
 fn main() -> eframe::Result {
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--plugin-window")) {
+        let status = falcon_plugin_window::run_child();
+        if status != 0 {
+            std::process::exit(i32::from(status));
+        }
+        return Ok(());
+    }
     #[cfg(all(windows, not(debug_assertions)))]
     attach_console();
     errlog::install_panic_hook();

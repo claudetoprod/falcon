@@ -250,6 +250,7 @@ impl App {
             }
             None => return,
         };
+        self.plugins.active_workspace_changed(self.ws.lib.as_ref());
         if let Some(shared) = &closed.lib {
             // Nothing pending may be written to where the library was.
             lock(shared).discard_pending_writes();

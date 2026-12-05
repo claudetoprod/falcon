@@ -802,6 +802,7 @@ impl App {
             }
             C::AddToLastFolder => self.add_to_last_used(self.acted_on()),
             C::ActionsPanel => self.open_actions_panel(None),
+            C::PluginsPanel => self.plugins.toggle_menu(),
             C::AddToFolders | C::AddToFolder | C::FolderPanel => {
                 if let Some(l) = self.ws.lib.clone() {
                     let ids = self.acted_on();

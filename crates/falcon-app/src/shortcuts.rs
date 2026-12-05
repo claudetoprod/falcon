@@ -166,6 +166,8 @@ pub enum Command {
     /// Open the Actions panel (the toolbar's Actions button and Eagle's
     /// bare G).
     ActionsPanel,
+    /// Open the Plugins menu (the toolbar puzzle button and Eagle's bare P).
+    PluginsPanel,
     /// Organize ▸ Copy Tags, Paste Tags and Clear Tags (Eagle's tag clipboard).
     CopyTags,
     PasteTags,
@@ -1706,6 +1708,14 @@ pub const TABLE: &[Spec] = &[
         group: "Organize",
         label: "Open the Actions panel",
         default: k(NONE, Key::G),
+        aliases: &[],
+    },
+    Spec {
+        cmd: Command::PluginsPanel,
+        id: "falcon.plugins.panel",
+        group: "Organize",
+        label: "Open the Plugins menu",
+        default: k(NONE, Key::P),
         aliases: &[],
     },
     Spec {

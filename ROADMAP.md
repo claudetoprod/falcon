@@ -8,7 +8,7 @@ Falcon is early alpha. This page summarises what is done, what is left and what 
 
 ## Done
 
-Of the 912 features in PARITY.md outside the online set, 905 are done and 7 are accepted differences; none is partly done or missing. That is about 99% done. A further 32 need an online service, an account or Eagle's plugin system and are counted separately.
+Of the 915 features in PARITY.md outside the online set, 908 are done and 7 are accepted differences; none is partly done or missing. That is about 99% done. A further 31 need an online service, an account or Eagle's plugin system and are counted separately.
 
 - **Library:** reads and writes Eagle-format libraries, byte-identical on round trips, with backups, restore, duplicate detection, `.eaglepack` import and export, a watched import folder, reloading on outside changes and sync conflict detection.
 - **Import:** thumbnails and colour palettes, folders with their structure, links, paste, drag and drop, screen capture and background imports.
@@ -48,7 +48,7 @@ No local feature in [PARITY.md](PARITY.md) is missing or partly done. What follo
 
 ## Later
 
-- **Plugins:** Search by Image isn't planned, and there's no plugin system. The Eagle MCP server, AI Models and AI Search are built in ([PLUGINS.md](PLUGINS.md)). Falcon has no plugin system and none is planned; each would be a built-in feature.
+- **Plugins.** The Plugins menu imports local window projects. The Dashboard uses this interface. The Plugin Center, other plugin types, and external Search by Image are outside the current scope. [Plugin scope](PLUGINS.md)
 - **Out of scope:** a GPU acceleration switch, Eagle's script and inject features, and every online feature.
 - **Formats beyond Eagle's set:** listed at the end of [FORMATS.md](FORMATS.md) and not planned.
 - **Linux:** the macOS-only parts still to bring over: a PDF engine and reader, web views, screen capture, HEIC, AVIF animation and JPEG XL decoding, QuickLook's thumbnails, Open With's app list, dragging out of the window, the tray icon and notifications. macOS stays the primary platform; Linux must always build and pass its tests.

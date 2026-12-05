@@ -6,11 +6,11 @@ Statuses: **Done** works as in Eagle. **Partial** exists but is missing options 
 
 | Area | Done | Partial | Missing (local) | Missing (online/plugin) |
 |---|---|---|---|---|
-| Main window: menus, shortcuts, toolbar, sidebar, layouts | 271 | 0 | 0 | 7 |
+| Main window: menus, shortcuts, toolbar, sidebar, layouts | 272 | 0 | 0 | 6 |
 | Viewers and file formats | 206 | 0 | 0 | 5 |
 | Search, filters and organising | 223 | 0 | 0 | 0 |
-| Import, export, library, preferences and integrations | 205 | 0 | 0 | 20 |
-| **Total** | 905 | 0 | 0 | 32 |
+| Import, export, library, preferences and integrations | 207 | 0 | 0 | 20 |
+| **Total** | 908 | 0 | 0 | 31 |
 
 Rows marked **Not wanted (user decision)** (12) are Eagle features the user chose not to have in falcon; they are counted outside the local Missing total. Rows marked **Accepted difference (user decision)** (7) are counted outside the Partial total.
 ## Fix first
@@ -211,7 +211,7 @@ Eagle defaults come from prefs `shortcuts.keybinds` (rebindable) and from the ha
 | ⌥⌘S reveal, ⌥⌘D duplicate (view) | Done | `view.reveal.darwin` ⌥⌘S and `view.duplicate.darwin` ⌥⌘D (inert in Eagle itself; macOS reserves ⌥⌘D for the Dock) | local |
 | Home / End / PageUp / PageDown scroll the grid; ⌘↑ / ⌘↓ jump to top or bottom | Done | `run_command` scroll offsets; ⌘↑ / ⌘↓ also select the first or last item, where Eagle only scrolls | local |
 | 0–5 set the rating of the selection | Done | `organize.rating.*` in the grid and every viewer (bare 0/1 no longer zoom the image viewer, as Eagle); the web viewer takes the keys while its page has focus | local |
-| T opens the tag panel, F opens the folder panel, J opens Go to Folder, G opens Actions, P opens Plugins | Done | T opens the tag picker, F the Add to Folders picker (`organize.folder.panel`), J Go to Folder; G opens falcon's Actions panel (`organize.actions.panel`; Eagle's is the `ai-action` plugin); P (Plugins) is not applicable | local |
+| T opens the tag panel, F opens the folder panel, J opens Go to Folder, G opens Actions, P opens Plugins | Done | T opens the tag picker, F the Add to Folders picker (`organize.folder.panel`), J Go to Folder; G opens falcon's Actions panel (`organize.actions.panel`; Eagle's is the `ai-action` plugin); P opens the Plugins menu in the library grid | local |
 | R reshuffles the Random view | Done | R and View ▸ Shuffle Again; also a folder or smart folder sorted Random | local |
 | `*` or `/` expand or collapse every folder | Done | Eagle's `toggleAllFolders` rule (smart folders when one is open); `*` is the ⇧8 alias chord | local |
 | Tab toggles all panels | Done | Fixed key in shortcuts.rs FIXED, when no text field has focus (`logic::toggle_all`) | local |
@@ -254,7 +254,7 @@ Viewer and player keys (frames, volume, speed, ` zoom toggle, N comment, M mute,
 | Filter button with an active state | Done | ui/toolbar/mod.rs `toolbar` | local |
 | Search field with a scope menu (Tags / URL / Comment / Note) and a search-by-image camera | Done | Search scope menu on the caret (`search_scope_menu`); the camera searches by image on the device (see the Visual Match row) | local |
 | Actions button | Done | Falcon's own implementation of a feature that is a plugin in Eagle (`ai-action`): the lightning button left of the layout button opens the panel under it and is hidden on All Tags, as in Eagle (`ui/toolbar/mod.rs`) | local |
-| Plugins button | Missing | Drawn disabled (ui/toolbar/mod.rs `toolbar`) | online/plugin |
+| Plugins button | Done | The puzzle button in the grid toolbar opens the local project menu. | local |
 | AI Search button | Done | Built in, not a plugin; not seen on screen, by the user's decision. The toolbar sparkle button switches the search box to descriptions (`app/ai_search.rs`); its place left of the funnel is falcon's guess | local |
 | Show-inspector button when the inspector is hidden | Done | app/mod.rs `draw` | local |
 | "Move duplicates to trash" button on the duplicates page | Done | ui/grid/duplicates.rs `merge_review` (cross-ref) | local |
@@ -501,12 +501,12 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Mouse gesture: right-drag left or right moves to the previous or next item | Done | `gesture.rs`: Eagle's swipe rule (over 20 px, within 1 s, no zoom change) in the image viewer, the too-large page and the preview window, with the trail | local |
 | Mouse gesture: right-drag up or down zooms | Done | `gesture.rs`: zoom about the press point, Eagle's ×e per 100/150 px, clamped 5–200% | local |
 | Right-click in the viewer opens the item context menu | Done | `App::item_menu` reused by the image viewer and the audio/font background; video and PDF have none (Eagle's PDF is an iframe, a click on video toggles playback) | local |
-| Middle-click in the viewer opens the plugin panel | Missing | No plugins | online/plugin |
-| Pinned plugins and plugin button in the viewer toolbar | Missing | No plugins | online/plugin |
+| Middle-click in the viewer opens the plugin panel | Missing | Outside the local window plugin scope. | online/plugin |
+| Pinned plugins and plugin button in the viewer toolbar | Missing | Outside the local window plugin scope. | online/plugin |
 | Open in default app / Open With from the viewer | Done | `F/ui/viewer/open.rs` `viewer_open_button`, used in `F/ui/viewer/audio.rs` `bar_shell` | local |
 | "Cannot preview" page with an "Open With Other Application" button | Done | Icon, name, a line of text and an Open With Another App button; the page's menu has Open, Open With and Show in Finder; shown only when neither render nor thumbnail exists | local |
 | "Image too large to preview" page (TIFF/HEIC/TGA above the pixel limit) | Done | `logic::too_large_to_preview` (Eagle's 120,000,000 px limit for tif/tiff/heic/heif/hif/tga without a custom thumbnail); `ui/viewer/image.rs` `too_large` with the thumbnail and an Open With button | local |
-| Unsupported format suggests a plugin from the plugin center | Missing | No plugins | online/plugin |
+| Unsupported format suggests a plugin from the plugin center | Missing | Outside the local window plugin scope. | online/plugin |
 | Presentation (slideshow) mode: full screen, panels hidden | Done | F5, View menu, item menu, middle click; Esc leaves and keeps the viewer | local |
 | Always on top | Done | ⇧T (`modes.rs`) | local |
 | Thumbnail background per item (none, black, gray, white, grid) used in the viewer and grid | Done | `paint_thumb_bg` from the item's `background` key; wins over the transparency-grid preference | local |
@@ -734,7 +734,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 
 | Feature | Falcon | Falcon evidence or gap | Local? |
 | --- | --- | --- | --- |
-| Format plugins provide thumbnails and viewers for extra formats | Missing | No plugin system | online/plugin |
+| Format plugins provide thumbnails and viewers for extra formats | Missing | Outside the local window plugin scope. | online/plugin |
 
 ### 15. Separate preview window ("Open in New Window")
 
@@ -1389,7 +1389,7 @@ Eagle panes (`app/js/preferences.js:659-788`): General, Sidebar, Controls, Previ
 | **Controls:** mouse wheel in the viewer scrolls, pages to previous or next, or zooms | Done | `prefs.wheel` | local |
 | Controls: hover zoom button on cards | Done | `prefs.rs:331-337` | local |
 | Controls: double-clicking an item opens it in Eagle or in the default app | Done | `Prefs::double_click` | local |
-| Controls: middle button does nothing, opens a new window or runs a plugin | Done | `Prefs::middle_button`: new window or nothing (plugins don't exist) | local |
+| Controls: middle button does nothing, opens a new window or runs a plugin | Done | `Prefs::middle_button`: new window or nothing (local window plugins launch from the toolbar) | local |
 | Controls: spacebar previews, opens Quick Look or scrolls the list | Done | `Prefs::space` | local |
 | **Preview:** zoom rendering smooth or pixelated | Done | `prefs.pixelated` | local |
 | Preview: remember the last zoom and position | Done | `prefs.remember_zoom` | local |
@@ -1414,7 +1414,7 @@ Eagle panes (`app/js/preferences.js:659-788`): General, Sidebar, Controls, Previ
 | Screenshot: also copy to the clipboard | Done | The finished picture is copied with arboard (not `-c`) | local |
 | Screenshot: @2x on Retina | Done | Halves at scale ≥ 1.5 (Eagle checks exactly 2) | local |
 | **Shortcuts:** rebind any command, search the list, Restore Defaults | Done | 167 rebindable rows, 133 of them with Eagle's ids (of the 150 in its Shortcuts pane; 130 of the 147 in `default-preferences.js`; Eagle's `library.load` and `organize.folder.add` have rows), search field, Restore Defaults, recorder. `find.filter.import` (Eagle's `toggleFilterByType('import')` clicks its Date Modified filter, `mtime-filter-item`) opens falcon's Date chip on its Modified tab, and `find.filter.other` (`openFilterAddContextMenu`) opens the filter bar's + menu; both unbound as in Eagle, with Find ▸ Open Filter ▸ Date Modified and More Filters entries, and Find ▸ Date now starts on the Imported tab as Eagle's Date Added. `view.file.openother` opens View ▸ Open With Another App…, unbound; Eagle's Shortcuts pane lists it for `win32` only, while falcon also gives it a row on macOS. 17 Eagle ids have no row: the five Windows variants, the Pinterest and ArtStation importers, the eight reverse image searches and `find.filter.semantic` (online), and `find.filter.image`: it runs `eagle.aiSearch.searchByItemId` / `searchByBase64` (`lib/api/ai-search.js`) against Eagle's AI Search plugin service at `http://localhost:38766`, a local model with a plugin to install, which falcon doesn't have (see the AI Search rows). The new menu items and the app chooser are seen on screen | local |
-| Shortcuts: plugin shortcuts | Not wanted (user decision) | Not applicable: no plugin system | local |
+| Shortcuts: plugin shortcuts | Not wanted (user decision) | Outside the local window plugin scope | local |
 | Global shortcuts (show Eagle, quick search from anywhere) | Done | `hotkeys.rs`, Global group in the shortcut table | local |
 | **Notification:** sound effects master switch, plus per event (delete item, delete folder, screenshot, extension) | Done | Preferences ▸ Notification: Play sound effects master switch plus delete item, delete folder and screenshot switches, Eagle's defaults (all on), persisted as `Prefs::sounds`, reported in `application/info` as `notification.soundEffect`. The extension switch is kept and reported but not shown, since falcon has no browser extension, which is counted with the online rows | local |
 | Notification: pop-up master switch, plus per event (screenshot, extension, duplicates, auto-import) | Done | Master switch plus duplicates, import done, auto-import, screenshot and export switches; the extension event has no local counterpart | local |
@@ -1425,7 +1425,7 @@ Eagle panes (`app/js/preferences.js:659-788`): General, Sidebar, Controls, Previ
 | **Eagle MCP** pane (install or open the MCP server plugin) | Done | Built in, not a plugin; not seen on screen, by the user's decision. Preferences ▸ Eagle MCP: off by default, status, port, client config, separate off-by-default write tools and optional token (`falcon_server::mcp`) | local |
 | **Developer:** show, copy and regenerate the API token | Done | Developer pane: empty by default like Eagle, Generate when empty, Copy / Regenerate / link when set; an empty token means Host-check-only auth (`authorized` in `falcon-server`) | local |
 | Developer (falcon only): API on or off, and first port | Done (beyond Eagle) | `prefs.rs:339-358` | local |
-| Developer: plugin developer tools | Not wanted (user decision) | Not applicable: no plugin system | local |
+| Developer: plugin developer tools | Not wanted (user decision) | Outside the local window plugin scope | local |
 | **Proxy** (server address and port, used for downloads and web search) | Missing | — | online |
 | Color space (sRGB, Display P3, unmanaged) | Accepted difference (user decision) | App menu ▸ Color Space after Preferences with Eagle's three choices, order and default (Unmanaged), persisted in prefs and applied to the window's `CAMetalLayer.colorspace` (found among the view's sublayers since 700506ff; before that the menu did nothing) at start and on change (`colorspace.rs`; re-applied each frame because wgpu resets it on resize), disabled while locked or Preferences is open. Pictures with a colour profile are turned into sRGB when shown and when falcon draws their thumbnail (`falcon_library::color`, through moxcms for JPEG, PNG, WebP, TIFF and RAW previews, through ImageIO for HEIC, AVIF and JXL): a Display P3 test image read the same as ColorSync's result on screen. Accepted difference: egui's pixels are sRGB content, so colours outside sRGB are clipped, the menu changes how the display interprets the whole window (Display P3 visibly saturates it against sRGB, and sRGB is the accurate choice on a wide-gamut screen), and thumbnails made before this keep their old colours until refreshed | local |
 
@@ -1488,13 +1488,15 @@ Falcon serves the API on 127.0.0.1 from port 41596 upward (never 41595), while a
 | `eagle://item/<id>` opens the item | Done | Opens the item in the viewer inside its first folder (or All); also as a launch argument | local |
 | `eagle://folder/<id>`, `eagle://smart-folder/<id>`, `eagle://openFolder/<id>` | Done | `links.rs`: all three open the folder in the app (Eagle's `openFolder` does the same) | local |
 | Open `.eaglepack` files by double-clicking them | Done | `CFBundleDocumentTypes` plus the open-documents event send packs to the package import (`open_files.rs`); checked in a built bundle with `open -a`; it asks before importing | local |
-| Install a plugin by opening a `.eagleplugin` file | Not wanted (user decision) | Not applicable: no plugin system | local |
+| Install a plugin by opening a `.eagleplugin` file | Not wanted (user decision) | Outside the local window plugin scope | local |
 | Open With: list the apps that can open a file | Done | `crates/falcon-app/src/open_with.rs` | local |
 | AppleScript dictionary or macOS Services | — (not counted) | — | — |
 | Browser extension (Chrome, Safari and others) sending images, video, bookmarks and batch saves to the app on port 41595 | Missing | Falcon never uses 41595, so the stock extension cannot reach it; bookmarks and batch save are also missing | online |
-| Plugin system: window, inspector, format (thumbnail and preview) and background-service plugins | Not wanted (user decision) | Out of scope: Eagle's plugin platform | local |
+| Open a local window plugin | Done | Falcon loads the project entry in a separate webview and supplies a limited Eagle API. See [PLUGINS.md](PLUGINS.md). | local |
+| Inspector, format and background-service plugins | Not wanted (user decision) | Outside the local window plugin scope. | local |
 | Plugin Center (browse, install, update, disable or uninstall; sort and search) | Missing | — | online/plugin |
-| Plugin development (create from template, import a local project, pack, publish, reload, DevTools) | Not wanted (user decision) | Out of scope: Eagle's plugin platform | local |
+| Import a local window project | Done | The Plugins menu registers a source folder and remembers it across restarts. | local |
+| Plugin development tools (templates, packing, publishing and DevTools) | Not wanted (user decision) | Outside the local window plugin scope. | local |
 | Actions (recorded multi-step automations with shortcuts) | Done | Falcon's own implementation of a feature that is a plugin in Eagle (`ai-action`): seven rule steps (add/remove/clear tags, add/remove/clear folders, rating) run in order on the multi-selection as one undo step, with per-action app-wide shortcuts and the 30-item confirm. AI steps (auto-tag, write a description) run through AI Models, also straight from the item menu, one undo step, failures stated per item; they run as a background task with progress and Cancel, one AI run at a time; tested for real on Ollama, and a description can invent detail | local |
 | AI Search: semantic and similar-image search on the device | Done | Built in, not a plugin; not seen on screen, by the user's decision. See the Semantic search and Visual Match rows. Only the model download uses the network | local |
 | AI Models: shared model configuration | Done | Built in, not a plugin; not seen on screen, by the user's decision. `crates/falcon-ai`: one interface for text, streaming, structured output and images. See the AI Models pane row | local |
@@ -1558,4 +1560,4 @@ Ranked by how often a user would hit the gap, and the risk if they do.
 26. ~~**Localisation**: English only, against Eagle's eight languages.~~ Fixed.
 27. ~~**Library safety checks are missing**: newer-version refusal, warnings for Desktop or Documents paths, read-only paths and slow disks, disk-space checks, and confirmation for large folders or deep trees.~~ Fixed.
 28. ~~"Empty cache and reload" is missing.~~ Fixed, and "Clear Invalid Content" is built (`ui/dialogs/clear_invalid.rs`).
-29. **Smaller gaps still open**: the plugin system and plugin development (out of scope) and the Color Space menu (an accepted difference). Loading progress, the welcome flow, Preferences search, the last pane, the Share sheet, WebP conversion, saving the video frame (Partial in the preview window), the menu bar icon, Inboard import, the API playground, the debug report and error logs are built.
+29. **Smaller gaps still open**: plugin types and developer tools beyond local window projects (out of scope) and the Color Space menu (an accepted difference). Loading progress, the welcome flow, Preferences search, the last pane, the Share sheet, WebP conversion, saving the video frame (Partial in the preview window), the menu bar icon, Inboard import, the API playground, the debug report and error logs are built.

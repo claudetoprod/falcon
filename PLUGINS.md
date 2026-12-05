@@ -1,6 +1,22 @@
 # Plugins
 
-Eagle 4.0.0 provides some features through plugins rather than the app itself. Falcon has no plugin system. This file lists everything plugin-related in Eagle and what falcon built in its place. Everything here comes from Eagle 4.0.0's shipped code. The rows are counted as online/plugin in [PARITY.md](PARITY.md), not as local gaps.
+Falcon can import a local Eagle window plugin. The source folder stays with its owner and the plugin opens in a separate window. The Dashboard project uses this interface to show recent imports and pinned folders. [Local window plugins](docs/src/app.md#local-window-plugins)
+
+The optional Dashboard adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+
+## Supported Window API
+
+A project needs a `manifest.json` with an ID, name, version, and local HTML entry in `main.url`. Falcon reads the entry when you launch the plugin. It supplies the Eagle lifecycle callbacks and a limited library API. Plugin code can read visible items and folders and ask Falcon to navigate. The library remains responsible for edits and access checks.
+
+| Plugin operation | Falcon behavior |
+| --- | --- |
+| Read the library | `eagle.library.info()` supplies folders, smart folders, pins, and an opaque library identity. |
+| Browse items | Item queries return metadata for visible items. `eagle.item.open(id, {window: true})` opens the preview. |
+| Show thumbnails | Dashboard requests a thumbnail by item ID on Falcon. In Eagle it uses the item's standard thumbnail URL. |
+| Browse folders | `eagle.folder.open(id)` opens a regular folder. A smart folder's `getItems()` supplies its matching items. |
+| Save plugin settings | Each project has local storage for its own settings. |
+
+The first release supports local window projects. Eagle also supports inspector panels, format providers, background services, packaged plugins, and a Plugin Center. Those capabilities are outside the current Falcon implementation. Some Eagle plugins also need Electron or Node.js. The following inventory records Eagle's wider plugin features.
 
 ## Remaining plugins
 
@@ -81,7 +97,7 @@ How it would work in falcon:
 
 ## Community plugins
 
-The Plugin Center also offers community plugins that aren't in Eagle's code. They can't be listed from the app, and they would only matter once the platform above exists.
+The Plugin Center also offers community plugins that aren't in Eagle's code. A local window project can run when it uses the APIs listed above. Compatibility with a particular plugin needs a check with that project.
 
 ## Notes on falcon today
 
