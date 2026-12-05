@@ -1,5 +1,6 @@
 //! Combine Images on a temp library: real files in, a real PNG item out, and
 //! the sources left as they were.
+//! The EXIF fixture also checks thumbnail refresh for existing library items.
 
 use std::fs;
 use std::path::Path;
@@ -189,6 +190,39 @@ fn exif_orientation_is_honoured() {
     assert_eq!(*out.get_pixel(25, 20), Rgba([0, 255, 0, 255]));
     let p = out.get_pixel(10, 20);
     assert!(p[2] > 200 && p[1] < 60, "{p:?}");
+}
+
+#[test]
+fn refresh_thumbnail_repairs_transposed_jpeg_record() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("T.library");
+    let source = tmp.path().join("portrait.jpg");
+    turned_jpeg(&source, 1280, 640);
+    let mut lib = Library::create(&root).unwrap();
+    let id = lib.import_file(&source, &ImportOptions::default()).unwrap();
+    let item = lib.item(&id).unwrap();
+    assert_eq!((item.width, item.height), (640, 1280));
+    let original = item.original_path(&root);
+    let original_bytes = fs::read(&original).unwrap();
+    let metadata = item.info_dir(&root).join("metadata.json");
+    drop(lib);
+
+    // An older record can still contain the dimensions from the JPEG header.
+    let mut record: serde_json::Value =
+        serde_json::from_slice(&fs::read(&metadata).unwrap()).unwrap();
+    record["width"] = 1280.into();
+    record["height"] = 640.into();
+    fs::write(&metadata, serde_json::to_vec(&record).unwrap()).unwrap();
+
+    let mut lib = Library::open(&root).unwrap();
+    let item = lib.item(&id).unwrap();
+    assert_eq!((item.width, item.height), (1280, 640));
+    assert!(lib.refresh_thumbnail(&id).unwrap());
+
+    let lib = Library::open(&root).unwrap();
+    let item = lib.item(&id).unwrap();
+    assert_eq!((item.width, item.height), (640, 1280));
+    assert_eq!(fs::read(original).unwrap(), original_bytes);
 }
 
 #[test]
