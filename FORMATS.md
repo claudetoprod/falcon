@@ -39,7 +39,8 @@ Eagle's alias extensions import as the format they stand for, whatever macOS cal
 | psd, psdt, psb | High-resolution render | The file's merged image decoded by falcon at full resolution, in colour through its ICC profile; QuickLook when it has none (Maximize Compatibility off) | Done |
 | ai, ait | High-resolution render | PDF-compatible files: PDFKit draws the part on screen at the size shown, sharp at any zoom in the viewer. PostScript-only files: QuickLook, redrawn at each zoom level up to 8192 px. With no QuickLook render: the thumbnail is page 1 through PDFKit, or the preview in a PostScript file (see eps), which stands in for the viewer | Done |
 | eps | Image of the thumbnail (dropped on macOS 13+) | QuickLook render (macOS 14+ has no EPS renderer), else the preview in the file: a DOS header's TIFF, a `%%BeginPreview` bitmap or an `%AI7_Thumbnail` block. An EPS with none gets no thumbnail (falcon has no PostScript interpreter, see the end of this file) | Partial |
-| xd, sketch, fig, af, afdesign, afphoto, afpub, c4d, blend, clip, skp, dwg, prd, cdr, skt, pxd, graffle, mindnode, xmind, eddx, emmx, indd, indt, idml | Image of the thumbnail | QuickLook render where the app's generator is installed; sketch, xmind, indd, indt, idml, blend, skp and dwg fall back to the preview picture in the file, where it has one (not a zstd-compressed blend) | Done |
+| af, afdesign, afphoto, afpub | Image of the thumbnail | Falcon reads the embedded PNG preview. Real af and afdesign samples produced thumbnails on macOS. | Done |
+| xd, sketch, fig, c4d, blend, clip, skp, dwg, prd, cdr, skt, pxd, graffle, mindnode, xmind, eddx, emmx, indd, indt, idml | Image of the thumbnail | QuickLook render where the app's generator is installed; sketch, xmind, indd, indt, idml, blend, skp and dwg fall back to the preview picture in the file, where it has one (not a zstd-compressed blend) | Done |
 
 ## Documents
 
@@ -104,25 +105,27 @@ File ▸ New… makes blank Sketch, Photoshop, Illustrator, text, Word, PowerPoi
 - **Adobe XD (.xd):** a zip of JSON whose schema Adobe has not published.
 - **MindNode (.mindnode):** a package format with no published specification.
 
-## What's needed for full thumbnail parity
+## Thumbnail Verification
 
-The code paths exist for every format below, but they haven't been run on real files. These steps are for the owner and aren't urgent.
+The remaining checks need samples from the source applications and a visual comparison with Eagle.
 
-1. **Supply a real file for each untested extension**, and add it to the `Formats.library` test library: insp, ait, xd, fig, af, afdesign, afphoto, afpub, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx, emmx, indt, 360, afx, eva and vap.
-2. **Install the app that makes each design format, where you can.** Most of these get their thumbnail from QuickLook, which needs the app's generator on the Mac: xd, fig, af, afdesign, afphoto, afpub, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx and emmx. Without it, they import with no thumbnail.
+1. **Supply a real file for each untested extension**, and add it to the `Formats.library` test library: insp, ait, xd, fig, afphoto, afpub, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx, emmx, indt, 360, afx, eva and vap.
+2. **Install the app that makes each design format, where you can.** Most of these get their thumbnail from QuickLook, which needs the app's generator on the Mac: xd, fig, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx and emmx. Check the result both with and without the generator.
 3. **Replace the stand-in samples with real files**, from the list of samples that only show a format opens: a real ai, doc, docx, xlsx, pptx, xls and ppt, larger 3D models and longer videos.
 4. **Open the library and look at each thumbnail.** A wrong or missing one is a bug to report.
 
 Comparing the results against Eagle's own thumbnails is left for later.
 
-## How well each format has been tested
+## Format Sample Coverage
 
-Falcon is tested against a local library holding one sample of each format where a sample is available. It covers 101 of Eagle's 124 extensions. The library isn't published, because some samples are for local testing only.
+The local `Formats.library` contains samples for 101 of Eagle's 124 extensions. Some samples have local-use restrictions. A separate macOS import check covers two more extensions. Together, these checks cover 103 of 124 extensions.
 
-**No sample (23 extensions).** These come from closed or paid apps, and a limited search of public test-file collections found no free sample. The code paths exist but haven't been run on a real file:
+Falcon imported one `.afdesign` document and two `.af` documents from the Storytold corpus. All three imports preserved the original file bytes and produced thumbnails. The embedded previews measured 512 × 512 and 512 × 341 pixels. These samples support the current reader, which can read a preview without loading the complete document into memory. [Affinity sample manifest](https://github.com/storytold/craft-libs/blob/a7fb3c3cd8e88628bf9edaf9ec07fb38c66b210e/crates/affinity/tests/support/corpus.tsv)
+
+**Extensions without a sample (21).** A real-file check is still open for each of these extensions.
 
 - **Images:** insp
-- **Design:** ait, xd, fig, af, afdesign, afphoto, afpub, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx, emmx, indt
+- **Design:** ait, xd, fig, afphoto, afpub, c4d, clip, prd, cdr, skt, pxd, graffle, mindnode, eddx, emmx, indt
 - **Video:** 360, afx, eva, vap
 
 **Samples that only show a format opens.** These are small or generated, so complex real-world files could behave differently:

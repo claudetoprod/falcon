@@ -20,6 +20,19 @@ Of the 912 features in PARITY.md outside the online set, 905 are done and 7 are 
 - **AI:** on-device AI Search, AI Models with Eagle's eight providers (tested for real on Ollama only), AI steps in Actions and a local MCP server, none of them yet seen on screen.
 - **App:** preferences panes, localisation into eight languages, sound effects, Actions and Export in Format built into the app, the local HTTP API and the command-line tool.
 
+## macOS Release Milestones
+
+The first release target is a local asset manager that can open an existing Eagle library and preserve it through everyday edits. The parity checklist records implementation. The release checks below exercise those workflows on disposable libraries.
+
+1. **Library recovery.** Interrupt a save, reopen the library, and retry the edit. Check originals, item records, folders, tags, and the modification index. Repeat during an import and during a batch of edits that touches several files.
+2. **Preview fidelity.** Start with the real files listed in [FORMATS.md](FORMATS.md). Compare embedded previews, dimensions, orientation, and playback. Record which formats use a sample, a stand-in, or a fallback.
+3. **Desktop workflows.** Exercise import, tagging, search, folder moves, trash and restore, preview, and export in the macOS app. Include a library switch during background work and a file that the previewer cannot open.
+4. **Distribution.** Test the packaged build and its bundled media libraries on a clean Mac. Record the architecture, macOS version, known differences, and any crashes or hangs. Sign and notarize the public build.
+
+On Apple Silicon, the CLI preserved the previous library metadata after a short write and after process termination during a write. The library opened again, and a second save succeeded. An interrupted batch or import still needs a separate recovery check.
+
+Windows and Linux can use the same library and recovery checks. Record platform-specific viewer and desktop results on the commit tested. When reviewing contributions, use the [contribution guide](CONTRIBUTING.md) to distinguish a bug in these workflows from a proposal that expands the product.
+
 ## Left
 
 No local feature in [PARITY.md](PARITY.md) is missing or partly done. What follows is the accepted differences from Eagle, by theme, and the checks and work still open.
