@@ -157,7 +157,7 @@ mod tests {
         assert_eq!(grid_center - grid_half, 28.0);
         assert_eq!(grid_center + grid_half, grid_height);
 
-        let viewer_half = crate::ui::viewer::image::ZOOM_BUTTON_HEIGHT / 2.0;
+        let viewer_half = crate::ui::viewer::image::ZOOM_ROW_HEIGHT / 2.0;
         let viewer_height = bar_height(0.0, 32.0, viewer_half);
         let viewer_center = clear_y(viewer_height / 2.0, 32.0, viewer_half);
         assert_eq!(viewer_center - viewer_half, 32.0);

@@ -94,7 +94,7 @@ impl App {
         let height = crate::window_drag::slider_bar_height(
             ctx,
             screen.top(),
-            image::ZOOM_BUTTON_HEIGHT / 2.0,
+            image::ZOOM_ROW_HEIGHT / 2.0,
             self.modes.presenting,
         );
         let bar = Rect::from_min_size(screen.min, vec2(screen.width(), height));
