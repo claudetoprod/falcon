@@ -35,6 +35,10 @@ The handoff includes the disk image, the source commit, and a record of the resu
 3. **Desktop workflows.** Exercise import, tagging, search, folder moves, trash and restore, preview, and export in the macOS app. Include a library switch during background work and a file that the previewer cannot open.
 4. **Distribution.** Test the packaged build and its bundled media libraries on a clean Mac. Record the architecture, macOS version, known differences, and any crashes or hangs. Sign and notarize the public build.
 
+For the folder check, create a top-level folder from the sidebar **+** menu. Use the folder menu and the keyboard to create a sibling and a subfolder. Rename one folder, cancel another rename, and undo and redo the last edit. Assign an asset to the subfolder, quit, and check the tree and the original file after restart. Repeat the save with an unavailable destination, restore access, and retry. Check for duplicate folders and for changes to the original files. Run the desktop check on each supported operating system.
+
+The New Folder command at `3f49f38c` froze on Ubuntu and in a headless Mac desktop test. The corrected Mac test created a folder, named it, and read its name from disk. On Ubuntu, the sidebar menu created a top-level folder and a subfolder. Undo, redo, and restart also passed. A folder made from 47 selected assets retained all assignments and original file hashes after restart. The Windows desktop check is open.
+
 On Apple Silicon, the CLI preserved the previous library metadata after a short write and after process termination during a write. The library opened again, and a second save succeeded. A separate test stopped Falcon after it published an imported item but before it flushed the index. The library reopened with the original and its item record.
 
 A further test stopped a tag rename after Falcon wrote the first of 1,000 item records. The library reopened with one new tag and 999 old tags. After a retry, all 1,000 records had the new tag and every index timestamp matched its item record. The files and their folder assignments stayed intact. The same checks passed in an uninterrupted control.

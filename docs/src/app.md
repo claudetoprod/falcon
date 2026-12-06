@@ -1106,6 +1106,8 @@ This covers folder icons, colours, sorts and passwords, drag reordering in the s
 
 In an open folder that has a parent, hovering the toolbar title shows the folder's full path, and right-clicking it lists the folder (ticked) and its ancestors up to the top-level folder; picking one opens it like a sidebar click. The list comes from `logic::ancestor_chain`. A top-level folder, a smart folder and several picked folders get no menu.
 
+To create a top-level folder, open **All**, click **+** in the sidebar, and select **New Folder**. Type the name and press Enter. Escape cancels the name change and leaves the new folder named **Untitled**. With a folder open, **New Folder** adds a sibling and **New Subfolder** adds a child.
+
 A collapsed sidebar row counts each live item in the folder and its subfolders once. Expanded rows, Quick Access, and subfolder cards show direct counts. Collapsed totals include items in locked subfolders. A locked row in the folder tree hides its badge until you unlock the folder.
 
 The toolbar title follows Eagle's breadcrumbs (`index.html` `.breadcrumbs`, seen): the page, folder or smart folder name, or "N folders selected", stays while searching; when a search or any filter narrows the view (not on the All Tags page, whose search filters tags), a separator and "Search results (N)" follow, N being the items shown, with thousands separators. Clicking the first part then clears the search and the filters, as Eagle's does. Like Eagle, the title of a nested folder is its own name, with the path on hover, not a clickable path.
