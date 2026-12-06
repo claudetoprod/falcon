@@ -266,6 +266,9 @@ impl App {
         }
 
         self.poll_plugin_home(&lib, generation);
+        if self.ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+            crate::ui::plugin_drag::cancel(&self.ctx);
+        }
         let start =
             if self.show_plugin_home() && self.plugins.home.pane.is_none() && bounds.is_some() {
                 self.plugins
