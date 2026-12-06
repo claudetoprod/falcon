@@ -134,8 +134,10 @@ mod macos {
     }
 
     fn restore_movement(window: &NSWindow, disabled: &Cell<bool>) {
-        if disabled.replace(false) && is_normal_window(window) {
+        // Keep the pending restore for the first eligible event after fullscreen.
+        if disabled.get() && is_normal_window(window) {
             window.setMovable(true);
+            disabled.set(false);
         }
     }
 }
