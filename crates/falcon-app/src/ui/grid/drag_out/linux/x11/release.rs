@@ -7,8 +7,8 @@ use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::record::{self, ConnectionExt as _, ElementHeader, Range, Range8};
 use x11rb::protocol::xinput::{self, ConnectionExt as _};
 use x11rb::protocol::xproto::{
-    BUTTON_RELEASE_EVENT, ButtonReleaseEvent, KeyButMask, MOTION_NOTIFY_EVENT, MotionNotifyEvent,
-    QUERY_POINTER_REQUEST, QueryPointerReply, Window,
+    BUTTON_RELEASE_EVENT, ButtonReleaseEvent, ConnectionExt as _, KeyButMask, MOTION_NOTIFY_EVENT,
+    MotionNotifyEvent, QUERY_POINTER_REQUEST, QueryPointerReply, Window,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::x11_utils::TryParse;
@@ -66,6 +66,8 @@ impl Monitor {
             return Err("Native X11 file drags require one active pointer".into());
         }
 
+        let mapping = control.get_pointer_mapping()?.reply()?.map;
+        let primary = primary_button(&mapping).ok_or("The X11 primary button is disabled")?;
         let (data, _) = x11rb::connect(None)?;
         let client = control.setup().resource_id_base;
         let context = control.generate_id()?;
@@ -92,7 +94,7 @@ impl Monitor {
         let worker = thread::Builder::new()
             .name("falcon-x11-release".into())
             .spawn(move || {
-                let point = capture(&data, context, client, root, ready_tx)
+                let point = capture(&data, context, client, root, primary, ready_tx)
                     .ok()
                     .flatten();
                 let _ = release_tx.send(point);
@@ -139,6 +141,7 @@ fn capture(
     context: record::Context,
     client: u32,
     root: Window,
+    primary: u8,
     ready: mpsc::Sender<()>,
 ) -> Result<Option<Position>> {
     let mut point = None;
@@ -162,7 +165,7 @@ fn capture(
             }
             point = Some((seed.root_x, seed.root_y));
         } else if reply.xid_base == 0 {
-            match follow_pointer(root, point, &reply.data)? {
+            match follow_pointer(root, point, primary, &reply.data)? {
                 DeviceInput::Held(updated) => point = updated,
                 DeviceInput::Released(point) => return Ok(point),
             }
@@ -177,7 +180,17 @@ enum DeviceInput {
     Released(Option<Position>),
 }
 
-fn follow_pointer(root: Window, mut point: Option<Position>, data: &[u8]) -> Result<DeviceInput> {
+fn primary_button(mapping: &[u8]) -> Option<u8> {
+    let index = mapping.iter().position(|button| *button == 1)?;
+    u8::try_from(index + 1).ok()
+}
+
+fn follow_pointer(
+    root: Window,
+    mut point: Option<Position>,
+    primary: u8,
+    data: &[u8],
+) -> Result<DeviceInput> {
     let (packets, _) = data.as_chunks::<PACKET_SIZE>();
     for packet in packets {
         match packet[0] {
@@ -188,7 +201,7 @@ fn follow_pointer(root: Window, mut point: Option<Position>, data: &[u8]) -> Res
                 }
                 point = Some((motion.root_x, motion.root_y));
             }
-            BUTTON_RELEASE_EVENT if ButtonReleaseEvent::try_parse(packet)?.0.detail == 1 => {
+            BUTTON_RELEASE_EVENT if ButtonReleaseEvent::try_parse(packet)?.0.detail == primary => {
                 return Ok(DeviceInput::Released(point));
             }
             _ => {}
@@ -226,12 +239,35 @@ mod tests {
         };
         let data = [motion(25), release(2), motion(100), release(1), motion(25)].concat();
         assert_eq!(
-            follow_pointer(1, Some((25, 50)), &data).unwrap(),
+            follow_pointer(1, Some((25, 50)), 1, &data).unwrap(),
             DeviceInput::Released(Some((100, 50)))
         );
         assert_eq!(
-            follow_pointer(1, None, &data).unwrap(),
+            follow_pointer(1, None, 1, &data).unwrap(),
             DeviceInput::Released(None)
         );
+    }
+    #[test]
+    fn a_swapped_button_map_uses_the_mapped_primary_release() {
+        let primary = primary_button(&[3, 2, 1]).unwrap();
+        let released = |detail| {
+            ButtonReleaseEvent {
+                response_type: BUTTON_RELEASE_EVENT,
+                detail,
+                ..Default::default()
+            }
+            .serialize()
+        };
+        let point = Some((25, 50));
+        assert_eq!(
+            follow_pointer(1, point, primary, &released(1)).unwrap(),
+            DeviceInput::Held(point)
+        );
+        assert_eq!(
+            follow_pointer(1, point, primary, &released(3)).unwrap(),
+            DeviceInput::Released(point)
+        );
+        assert_eq!(primary_button(&[1, 2, 3]), Some(1));
+        assert_eq!(primary_button(&[0, 2, 3]), None);
     }
 }
