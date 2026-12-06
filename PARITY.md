@@ -661,7 +661,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Feature | Falcon | Falcon evidence or gap | Local? |
 | --- | --- | --- | --- |
 | Opens inside the main window with sidebar and inspector visible | Done | `F/ui/viewer/mod.rs` `fn viewer`, `F/ui/viewer/pdf.rs` `pdf_viewer` | local |
-| Works on Windows and Linux too | Partial | The PdfCraft reader is shared. The Ubuntu desktop reader and print-to-file checks passed. The native Windows reader suite passed 48 checks. Windows desktop controls and print still need an interactive test. | local |
+| Works on Windows and Linux too | Partial | The PdfCraft reader is shared. The Ubuntu desktop reader and print-to-file checks passed. Windows passed 48 native reader checks. Its installed app found text on page two and opened the print dialog. Windows print output remains open. | local |
 | Continuous vertical page scrolling | Done | `F/ui/viewer/pdf.rs` `pages` | local |
 | Previous and next page buttons, n/j/p/k keys | Done | `F/ui/viewer/pdf.rs` `toolbar`, `key_action` | local |
 | Page number field and page count | Done | `F/ui/viewer/pdf.rs` `toolbar` | local |
@@ -684,7 +684,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Scroll modes: page, vertical, horizontal, wrapped | Done | Tools menu; page mode turns with n/p or the wheel at the page end; remembered per document | local |
 | Spread modes: none, odd, even (two-page) | Done | Tools menu; Page Fit and Page Width fit the spread | local |
 | Presentation mode (full screen) | Done | Tools ▸ Presentation Mode uses the app's presentation mode | local |
-| Print | Done | Tools ▸ Print uses the shared print path in `falcon_pdf::print`. The Mac Save as PDF and Ubuntu print-to-file checks passed. Windows desktop print remains open. | local |
+| Print | Done | Tools ▸ Print uses the shared print path in `falcon_pdf::print`. The Mac Save as PDF and Ubuntu print-to-file checks passed. The Windows print dialog opened and returned to the same page after cancellation. Windows print output remains open. | local |
 | Document properties dialog | Done | Tools ▸ Document Properties: file, size, metadata, dates, version, pages, page size with paper names, fast web view, password | local |
 | Password-protected PDFs | Done | `Document::open_with_password` (`unlockWithPassword`); the worker asks the UI and retries | local |
 | Clickable internal and external links | Done | `Document::links` from PDFKit annotations: GoTo and URL actions; only http, https and mailto open | local |
