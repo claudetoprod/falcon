@@ -78,6 +78,12 @@ The native Windows CLI and local API passed 13 checks on `c838aa6b` with a new d
 
 The native library test suite reported 803 passes, zero failures, and one ignored measurement. Some optional tests skipped their checks because their fixtures were absent. The suite exercised corrupt metadata recovery and retry after a failed write. The installed Windows app still needs the daily workflow and a multi-file export to Explorer.
 
+### Windows Installer and Ubuntu AppImage Checks (2026-12-06)
+
+A fresh standard account on Windows 11 Pro installed the `c838aa6b` Falcon package. The silent install created the app files, the IFC worker, seven media libraries, the uninstall entry, and the expected shortcuts. Silent uninstall removed the installed files, shortcuts, and entry. An unrelated file and the disposable library survived. The app process started in the SSH session. That session had no visible main window. The desktop workflow, Explorer export, and Eagle reopen still need an interactive desktop.
+
+On the Ubuntu ThinkPad, the `c838aa6b` AppImage mounted through FUSE. The executable in the mount matched the release binary by SHA-256. Falcon opened a seven-item disposable library on a private display and accepted sidebar input. The app closed normally and the mount detached.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
@@ -86,7 +92,7 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | --- | --- | --- |
 | Apple Silicon Mac | The `c838aa6b` DMG passed installed toolbar, PDF view, and image zoom checks on macOS 27. Earlier installed builds passed the daily library workflow and Finder export. | Repeat the daily workflow on the final candidate and reopen the edited copy in Eagle. The public handoff also requires minimum-version testing, Developer ID signing, and notarization. |
 | Ubuntu 24.04 x86-64 | The `ec1d7e65` `.deb` passed packaged PDF page and search checks, media playback, and Dashboard checks. Its `.deb` and AppImage passed artifact checks. The `f120acc` `.deb` passed PDF print-to-file in Xvfb. | Clean-system installation, AppImage FUSE, wider glibc support, and other Linux gaps listed below |
-| Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Run the installer on a clean account, exercise the daily desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
+| Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Exercise the installed desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
 
 These results use separate development commits and do not describe one release candidate. These development builds have no public release. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
 
