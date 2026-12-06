@@ -685,4 +685,32 @@ mod tests {
             Err(Error::NewerLibrary { .. })
         ));
     }
+
+    #[test]
+    fn folder_creation_after_a_clock_shift_conflicts_with_a_stale_writer() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Sync.library");
+        Library::create(&root).unwrap();
+        let last_stamp = crate::edit::now_ms() + 60_000;
+        set_disk_metadata(&root, |v| v["modificationTime"] = last_stamp.into());
+        let mut first = Library::open(&root).unwrap();
+        let mut stale = Library::open(&root).unwrap();
+        let stale_before = stale.metadata.clone();
+
+        let id = first.create_folder(None, "First").unwrap();
+        assert!(matches!(
+            stale.create_folder(None, "Stale"),
+            Err(Error::SyncConflict(_))
+        ));
+        assert!(first.metadata.modification_time > last_stamp);
+        assert!(stale.take_conflict());
+        assert_eq!(stale.metadata, stale_before);
+
+        let mut reloaded = Library::open(&root).unwrap();
+        assert_eq!(reloaded.metadata.folders[0].id, id);
+        assert_eq!(reloaded.metadata.folders.len(), 1);
+        assert!(reloaded.create_folder(Some("missing"), "Child").is_err());
+        assert!(reloaded.create_folder(Some(&id), "Child").is_ok());
+        assert_eq!(reloaded.metadata.folders[0].children.len(), 1);
+    }
 }

@@ -9,10 +9,11 @@
 //! stages them on another thread.
 
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::library::Library;
 use crate::model::Folder;
 use crate::search::natural_cmp;
@@ -225,21 +226,19 @@ pub fn plan(tree: &Tree, parent: Option<&str>, mut new_id: impl FnMut() -> Strin
 impl Library {
     /// Creates the folders of a [`Plan`] and writes `metadata.json` once.
     /// Each parent must exist already or come earlier in `folders`. As in
-    /// Eagle, the new folders take no icon from their parent. Nothing is
-    /// changed when a parent is missing.
+    /// Eagle, the new folders take no icon from their parent. The folder IDs
+    /// must be new and unique.
     pub fn create_folders(&mut self, folders: &[NewFolder]) -> Result<()> {
-        let mut known: std::collections::HashSet<String> =
-            self.folder_ids().into_iter().map(String::from).collect();
-        if let Some(bad) = folders.iter().find(|f| {
-            let ok = f.parent.as_ref().is_none_or(|p| known.contains(p));
-            known.insert(f.id.clone());
-            !ok
-        }) {
-            let parent = bad.parent.clone().unwrap_or_default();
-            return Err(Error::Import {
-                path: self.root().to_path_buf(),
-                reason: format!("no folder {parent}"),
-            });
+        let mut known = self.folder_ids();
+        for f in folders {
+            if let Some(parent) = f.parent.as_deref()
+                && !known.contains(parent)
+            {
+                return Err(self.invalid(format!("no folder {parent}")));
+            }
+            if !known.insert(&f.id) {
+                return Err(self.invalid(format!("folder {} already exists", f.id)));
+            }
         }
         let now = crate::edit::now_ms();
         for f in folders {
@@ -253,8 +252,23 @@ impl Library {
                 }
             }
         }
-        self.save_metadata()
+        let result = self.save_metadata();
+        if result.is_err() {
+            let added = folders.iter().map(|f| f.id.as_str()).collect();
+            discard_created(&mut self.metadata.folders, &added);
+        }
+        result
     }
+}
+
+fn discard_created(folders: &mut Vec<Folder>, added: &HashSet<&str>) {
+    folders.retain_mut(|folder| {
+        if added.contains(folder.id.as_str()) {
+            return false;
+        }
+        discard_created(&mut folder.children, added);
+        true
+    });
 }
 
 fn find_mut<'a>(folders: &'a mut [Folder], id: &str) -> Option<&'a mut Folder> {
@@ -484,5 +498,34 @@ mod tests {
         );
         assert!(lib.create_folders(&bad.folders).is_err());
         assert_eq!(Library::open(&root).unwrap().metadata.folders.len(), before);
+    }
+
+    #[test]
+    fn folder_plan_can_retry_a_failed_write_without_reusing_committed_ids() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("T.library");
+        let mut lib = Library::create(&root).unwrap();
+        let parent = lib.create_folder(None, "Inbox").unwrap();
+        let tree = walk(&sample(tmp.path()));
+        let plan = plan(&tree, Some(&parent), crate::ids::new_id);
+        let before = lib.metadata.clone();
+        let json = root.join("metadata.json");
+        let held = tmp.path().join("metadata.json");
+        fs::rename(&json, &held).unwrap();
+        fs::create_dir(&json).unwrap();
+
+        assert!(lib.create_folders(&plan.folders).is_err());
+        assert_eq!(lib.metadata, before);
+        fs::remove_dir(&json).unwrap();
+        fs::rename(&held, &json).unwrap();
+
+        let first = plan.folders[0].clone();
+        assert!(lib.create_folders(&[first.clone(), first]).is_err());
+        assert_eq!(lib.metadata, before);
+        lib.create_folders(&plan.folders).unwrap();
+        let committed = lib.metadata.clone();
+        assert!(lib.create_folders(&plan.folders).is_err());
+        assert_eq!(lib.metadata, committed);
+        assert_eq!(Library::open(&root).unwrap().metadata, committed);
     }
 }

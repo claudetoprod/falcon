@@ -21,6 +21,38 @@ fn ids(folders: &[Folder]) -> Vec<&str> {
 }
 
 #[test]
+fn failed_folder_creation_leaves_no_row_or_undo_and_can_be_retried() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut lib = new_library(tmp.path());
+    let parent = lib.create_folder(None, "Parent").unwrap();
+    let path = lib.root().join("metadata.json");
+    let held = tmp.path().join("metadata.json");
+    let before = lib.metadata.clone();
+    let before_bytes = metadata(&lib);
+    fs::rename(&path, &held).unwrap();
+    fs::create_dir(&path).unwrap();
+
+    lib.begin_transaction("Create Folder");
+    for location in [None, Some(parent.as_str())] {
+        assert!(matches!(
+            lib.create_folder(location, "Retry"),
+            Err(falcon_library::Error::Io { path: failed, .. }) if failed == path
+        ));
+    }
+    assert_eq!(lib.metadata, before);
+    assert!(lib.end_transaction().is_none());
+
+    fs::remove_dir(&path).unwrap();
+    fs::rename(&held, &path).unwrap();
+    assert_eq!(metadata(&lib), before_bytes);
+    let sibling = lib.create_folder(None, "Retry").unwrap();
+    let child = lib.create_folder(Some(&parent), "Retry").unwrap();
+    let loaded = Library::open(lib.root()).unwrap();
+    assert_eq!(ids(&loaded.metadata.folders), [&parent, &sibling]);
+    assert_eq!(ids(&loaded.metadata.folders[0].children), [&child]);
+}
+
+#[test]
 fn folder_order_icon_and_cover_are_written_in_eagle_order() {
     let tmp = tempfile::tempdir().unwrap();
     let mut lib = new_library(tmp.path());

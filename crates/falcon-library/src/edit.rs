@@ -542,20 +542,57 @@ impl Library {
     /// and returns its id. A subfolder takes its parent's icon and colour,
     /// as Eagle's new-subfolder command does.
     pub fn create_folder(&mut self, parent: Option<&str>, name: &str) -> Result<String> {
-        let id = ids::new_id();
+        self.insert_new_folder(parent, name, |folder, parent| {
+            if let Some(parent) = parent {
+                folder.icon.clone_from(&parent.icon);
+                folder.icon_color.clone_from(&parent.icon_color);
+            }
+        })
+    }
+
+    /// Creates a folder with a description, a color and the default icon.
+    pub fn create_folder_with_details(
+        &mut self,
+        parent: Option<&str>,
+        name: &str,
+        description: &str,
+        color: Option<&str>,
+    ) -> Result<String> {
+        self.check_color(color)?;
+        self.insert_new_folder(parent, name, |folder, _| {
+            folder.description = description.into();
+            folder.icon_color = color.map(str::to_string);
+        })
+    }
+
+    fn insert_new_folder(
+        &mut self,
+        parent: Option<&str>,
+        name: &str,
+        configure: impl FnOnce(&mut Folder, Option<&Folder>),
+    ) -> Result<String> {
+        let used = self.folder_ids();
+        let mut id = ids::new_id();
+        while used.contains(id.as_str()) {
+            id = ids::new_id();
+        }
         let mut folder = Folder::new(id.clone(), display_name(name), now_ms());
-        match parent {
-            None => self.metadata.folders.push(folder),
+        let parent = match parent {
+            None => None,
             Some(p) => match find_mut(&mut self.metadata.folders, p) {
-                Some(f) => {
-                    folder.icon.clone_from(&f.icon);
-                    folder.icon_color.clone_from(&f.icon_color);
-                    f.children.push(folder)
-                }
+                Some(f) => Some(f),
                 None => return Err(self.missing(p)),
             },
+        };
+        configure(&mut folder, parent.as_deref());
+        match parent {
+            Some(parent) => parent.children.push(folder),
+            None => self.metadata.folders.push(folder),
         }
-        self.save_metadata()?;
+        if let Err(e) = self.save_metadata() {
+            remove(&mut self.metadata.folders, &id);
+            return Err(e);
+        }
         Ok(id)
     }
 
@@ -1031,12 +1068,17 @@ impl Library {
     /// An open transaction records the metadata as last saved; in batched
     /// mode the write waits for [`Library::flush`].
     pub fn save_metadata(&mut self) -> Result<()> {
-        self.metadata.modification_time = now_ms();
-        self.journal_metadata();
-        if self.batching(|d| d.metadata = true) {
-            return Ok(());
+        let old_time = self.metadata.modification_time;
+        // Other handles use this stamp to detect a newer publication.
+        self.metadata.modification_time = now_ms().max(self.disk_stamp.saturating_add(1));
+        if !self.batching(|d| d.metadata = true)
+            && let Err(e) = self.write_metadata_file()
+        {
+            self.metadata.modification_time = old_time;
+            return Err(e);
         }
-        self.write_metadata_file().map(|_| ())
+        self.journal_metadata();
+        Ok(())
     }
 
     /// Writes `tags.json` like [`Library::save_metadata`] writes metadata.
