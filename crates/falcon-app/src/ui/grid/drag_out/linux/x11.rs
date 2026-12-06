@@ -13,8 +13,8 @@ use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _,
-    CreateWindowAux, EventMask, KeyButMask, PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent,
-    SelectionRequestEvent, Window, WindowClass,
+    CreateWindowAux, EventMask, KeyButMask, Mapping, PropMode, SELECTION_NOTIFY_EVENT,
+    SelectionNotifyEvent, SelectionRequestEvent, Window, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -434,6 +434,9 @@ impl Drag {
                 }
                 Event::DestroyNotify(event) if event.window == self.origin => return Ok(false),
                 Event::XinputHierarchy(_) => return Ok(false),
+                Event::MappingNotify(event) if event.request == Mapping::POINTER => {
+                    return Ok(false);
+                }
                 Event::ClientMessage(event)
                     if event.window == self.source && event.format == 32 =>
                 {
