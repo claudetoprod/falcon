@@ -639,7 +639,11 @@ impl App {
             Pos2::new(full.right() - 1.0, filter_rect.top() - 8.0),
         );
         let no_folded = HashSet::new();
-        let folded = if self.prefs.sidebar_counts && self.ws.folder_filter.trim().is_empty() {
+        let folded = if self.prefs.sidebar.folders
+            && !self.sections.folders
+            && self.prefs.sidebar_counts
+            && self.ws.folder_filter.trim().is_empty()
+        {
             &self.ws.collapsed
         } else {
             &no_folded
