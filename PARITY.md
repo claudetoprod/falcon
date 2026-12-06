@@ -350,7 +350,7 @@ Viewer and player keys (frames, volume, speed, ` zoom toggle, N comment, M mute,
 | Drag smart folders to reorder or nest | Done | ui/organize.rs `smart_row` | local |
 | Drag Quick Access entries to reorder them | Done | Reorder by dragging; folders and smart folders can be dragged in | local |
 | Drag items within a manually sorted folder to reorder them | Done | ui/organize.rs `manual_drag` | local |
-| Drag items out to Finder or other apps | Done | ui/grid/drag_out.rs `drag_out` | local |
+| Drag items out to Finder or other apps | Done | Native file copy in `ui/grid/drag_out.rs`. Finder passed on macOS, and file transfers passed on Ubuntu X11 and Wayland. Explorer passed on a hosted Windows runner. The installed app's Explorer check on physical Windows remains open. | local |
 | Drag files from Finder onto the grid to import into the open folder | Done | app/mod.rs `draw`, app/import.rs `drop_files` | local |
 | Drag files from Finder onto a specific sidebar folder | Done | `app/import.rs` `drop_files` hit-tests the drop against folder rows (`drop_pos.rs`); files go into that folder, folders are ignored, as Eagle's `onDropFolder` | local |
 | Drag a Finder folder onto the sidebar to import it with its folder tree | Done | `folder_import.rs` plan and `app/import.rs` `import_folder_trees`: a drop on the sidebar's empty space makes a top-level folder tree and opens it; on the grid it imports flat, as Eagle's `onDropContainer` does | local |
@@ -481,7 +481,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Audio | Inside main window (`index.html:1366`, `:1377`) | Central panel between sidebar and inspector (`F/ui/viewer/mod.rs` `fn viewer`, `F/ui/widgets.rs` `viewer_ui`) | Done |
 | Font | Inside main window (`index.html:1388`) | Central panel between sidebar and inspector (`F/ui/viewer/mod.rs` `fn viewer`, `F/ui/widgets.rs` `viewer_ui`) | Done |
 | Text (.txt) | Inside main window (`index.html:1393`) | Central panel between sidebar and inspector (`F/ui/viewer/mod.rs` `fn viewer`, `F/ui/widgets.rs` `viewer_ui`), with in-place editing and zoom (`ui/viewer/text.rs`) | Done |
-| PDF | Inside main window (`index.html:1301`) | Central area, sidebar and inspector kept (`F/ui/viewer/mod.rs` `fn viewer`, `F/ui/viewer/pdf.rs` `pdf_viewer`) | Done (macOS only) |
+| PDF | Inside main window (`index.html:1301`) | The shared PdfCraft reader keeps the sidebar and inspector (`F/ui/viewer/pdf.rs`). See the [PDF reader](#9-pdf-reader-pdfjs) for platform checks. | Done (macOS reference) |
 | 3D model | Inside main window (`index.html:1443`) | Central panel, interactive for obj/stl/ply/glb/3mf/fbx/dae/3ds and ifc with full geometry through web-ifc, a still only for an ifc file with no drawable geometry | Done |
 | Special formats (PSD, AI, Office…) | Inside main window (`index.html:1448`) | Central panel between sidebar and inspector (`F/ui/viewer/mod.rs` `fn viewer`, `F/ui/widgets.rs` `viewer_ui`), drawn by falcon's PSD reader or PDFKit where they apply, otherwise as a QuickLook render | Done |
 | Web page (url/html/mhtml) | Inside main window (`index.html:1491`) | Central panel; live WKWebView for url, html and mhtml on macOS (MHTML unpacked by `falcon_library::mhtml` into a temp folder per view with a file-only content security policy, `web_archive.rs`); the preview window too | Done |
@@ -559,7 +559,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Feature | Falcon | Falcon evidence or gap | Local? |
 | --- | --- | --- | --- |
 | GIF plays in the viewer | Done | `F/anim.rs` streams every frame from disk on a background thread with a bounded frame window (66 MB peak on a 5,000-frame GIF) | local |
-| Animated WebP, AVIF and APNG play in the viewer | Done | WebP and APNG through `anim.rs`; animated AVIF through ImageIO (`anim::Kind::ImageIo`). Falcon runs on macOS only, so ImageIO is always there | local |
+| Animated WebP, AVIF and APNG play in the viewer | Done | `anim.rs` handles WebP and APNG. Animated AVIF uses ImageIO on macOS. | local |
 | Frame-by-frame GIF player toggle | Done | `F/ui/viewer/gif.rs` `gif_toggle_button`; `prefs.gif_player` (off by default, as Eagle's `habits.gifViewer`) | local |
 | Play and pause (Space) | Done | `ui/viewer/gif.rs` `gif_keys`, read before the viewer's keys so Space doesn't close it while the player shows | local |
 | Previous and next frame ([ and ]) | Done | The rebindable Player keys; ⇧[ / ⇧] step ten frames | local |
@@ -661,7 +661,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Feature | Falcon | Falcon evidence or gap | Local? |
 | --- | --- | --- | --- |
 | Opens inside the main window with sidebar and inspector visible | Done | `F/ui/viewer/mod.rs` `fn viewer`, `F/ui/viewer/pdf.rs` `pdf_viewer` | local |
-| Works on Windows and Linux too | Partial | Linux x86-64 and 64-bit Windows (tried on Windows 11) build and run, without the macOS-only parts listed in ROADMAP.md | local |
+| Works on Windows and Linux too | Partial | The PdfCraft reader is shared. The Ubuntu desktop reader and print-to-file checks passed. The native Windows reader suite passed 48 checks. Windows desktop controls and print still need an interactive test. | local |
 | Continuous vertical page scrolling | Done | `F/ui/viewer/pdf.rs` `pages` | local |
 | Previous and next page buttons, n/j/p/k keys | Done | `F/ui/viewer/pdf.rs` `toolbar`, `key_action` | local |
 | Page number field and page count | Done | `F/ui/viewer/pdf.rs` `toolbar` | local |
@@ -684,7 +684,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Scroll modes: page, vertical, horizontal, wrapped | Done | Tools menu; page mode turns with n/p or the wheel at the page end; remembered per document | local |
 | Spread modes: none, odd, even (two-page) | Done | Tools menu; Page Fit and Page Width fit the spread | local |
 | Presentation mode (full screen) | Done | Tools ▸ Presentation Mode uses the app's presentation mode | local |
-| Print | Done | ⌘P / Tools ▸ Print… through `falcon_pdf::print` (`NSPrintOperation`, main thread, re-opened with the document's password) | local |
+| Print | Done | Tools ▸ Print uses the shared print path in `falcon_pdf::print`. The Mac Save as PDF and Ubuntu print-to-file checks passed. Windows desktop print remains open. | local |
 | Document properties dialog | Done | Tools ▸ Document Properties: file, size, metadata, dates, version, pages, page size with paper names, fast web view, password | local |
 | Password-protected PDFs | Done | `Document::open_with_password` (`unlockWithPassword`); the worker asks the UI and retries | local |
 | Clickable internal and external links | Done | `Document::links` from PDFKit annotations: GoTo and URL actions; only http, https and mailto open | local |
@@ -723,7 +723,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | SVG drawn as vectors, sharp at any zoom | Done | `thumbnail::render_svg_region` re-renders the visible part at screen resolution 0.15 s after the view holds still (`logic::svg_region`) | local |
 | TIFF viewer (multi-page aware, worker decode) | Done | `tiff_pages.rs`: pages counted on a worker, `‹ 2 / 5 ›` in the bar, PageUp/PageDown; Eagle's own TIFF viewer decodes only the first page | local |
 | TGA viewer | Done | Full resolution and tiles through the `image` TGA decoder; the too-large rule kept | local |
-| HEIC/HEIF viewer | Done | Full resolution, orientation and tiles through ImageIO (`crates/falcon-library/src/imageio.rs`); falcon runs on macOS only, so the QuickLook path elsewhere is never taken | local |
+| HEIC/HEIF viewer | Done | Full resolution, orientation, and tiles through macOS ImageIO (`crates/falcon-library/src/imageio.rs`). | local |
 
 ### 13. Web pages (url, html, mhtml)
 
@@ -807,7 +807,7 @@ Eagle columns come from `config.js` (`SUPPORT_FORMATS_DARWIN`), `E/js/thumbs/thu
 | xls, xlsx | Image of thumbnail | QL | QuickLook render |
 | ppt, pptx, potx | Native high-res viewer | QL | QuickLook render, redrawn at each zoom level up to 8192 px; no PDF route past that (see the higher-resolution row) |
 | key, numbers, pages | Image of thumbnail | QL, else the preview picture inside the package | QuickLook render. Gap: package-style key files with no preview picture get no thumbnail |
-| pdf | pdf.js reader in main window | QL | PDFKit reader in main window (macOS) |
+| pdf | pdf.js reader in main window | PdfCraft first page | Shared PdfCraft reader in the main window on macOS, Linux, and Windows |
 | txt | Editable text editor | None | Editable text with autosave (`textdoc.rs`) |
 | ttf, otf, ttc, woff, woff2 | Font viewer | Drawn specimen 600×600 | Font viewer (falls back if egui can't read the font) |
 | mp3, wav, ogg, flac, aac, m4a | Audio player with waveform | Drawn waveform 280×140 | Audio player with waveform; all decode through `falcon_library::audio` (ADTS with MPEG-2 headers and Opus in Ogg included); other sound files are plain items, as in Eagle |
@@ -841,7 +841,7 @@ Ranked by how often a user would notice them.
 16. ~~**No navigator minimap or grayscale preview (Missing).**~~ Fixed; each preview window has its own grayscale flag (see the Navigator row).
 17. ~~Viewer preferences are absent.~~ Fixed: wheel behaviour, default size, pixelated zoom, remembered zoom, transparency grid, GIF player and grid autoplay.
 18. ~~**Remember last zoom and position per item, and persist video position across launches (Missing / Partial).**~~ Fixed.
-19. ~~PDF gaps.~~ Fixed: page rotation, hand tool, scroll and spread modes, presentation, print, document properties, password prompt, links, attachments, layers (switched through an in-memory optional-content update PDFKit draws, as a tree, and printed), current outline item, and whole-word and diacritics search are in. The reader is still macOS only (PDFKit).
+19. ~~PDF gaps.~~ The shared PdfCraft reader includes page rotation, pan, scroll and spread modes, presentation, print, document properties, passwords, links, attachments, layers, outline position, and search options. See the [shared PDF reader](ROADMAP.md#shared-pdf-reader) for platform checks.
 20. ~~**Crop gaps (Missing).** No width and height fields, no Save As, no size readout and no Shift+C.~~ Fixed.
 21. ~~Audio gaps.~~ Fixed: speed control, volume and skip keys are in (see the audio viewer rows).
 22. ~~**Font viewer gaps**: fonts egui can't read (some woff2, CFF) still fall back to the image viewer.~~ Fixed.
@@ -1307,7 +1307,7 @@ Two cross-cutting facts explain many rows:
 | Export in a chosen format and size (custom export) | Done | ⇧E, Export ▸ Export in Format…: JPG, PNG, WebP, quality, longest side (`export::plan_converted`). Eagle's dialog is a plugin outside its source, so the options are falcon's own | local |
 | Export metadata to CSV (ID, name, extension, size, URL, notes, tags, folders, comments and so on) | Done | `export::csv`: Eagle's 16 columns in order, BOM and `\n` line ends, falcon's own headers; item menu and inspector | local |
 | "Export Successful, N item(s) exported" notification | Done | In-window note, Finder reveal and a system notification from the bundled app; CSV export posts none | local |
-| Drag items out to Finder or other apps | Done | `ui/grid/drag_out.rs` (`drag_image`, `drag::start_drag`), `native_drag` in `app/mod.rs` | local |
+| Drag items out to Finder or other apps | Done | `ui/grid/drag_out.rs` uses native file copy on macOS, Windows, and supported X11 and Wayland sessions. X11 requires RECORD and one active master pointer. | local |
 | Copy the selected files to the clipboard (⌘C) | Done | `app/import.rs` `copy_items` | local |
 | Copy File Path (⌥⌘C) | Done | All selected items, one per line (`ui/dialogs/export.rs` `copy_variant`) | local |
 | Copy folder path (⌥⇧⌘C) | Done | The selected items' `<id>.info` folders, as Eagle | local |

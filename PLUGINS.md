@@ -4,13 +4,15 @@ Falcon can import a local Eagle window plugin. Authors can distribute plugins in
 
 Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
 
+Desktop checks cover embedded Home on macOS and Ubuntu X11. Native Windows input remains an open check. [Dashboard verification](ROADMAP.md#release-status)
+
 ## Search by Image
 
 Search by Image is a separate, optional project. Use a Falcon build with image handoff support. The project has no public release yet. [Installation and use](docs/src/app.md#search-by-image)
 
 Falcon opens the chooser for one eligible image in the item menu. The plugin prepares the image locally and opens the provider in your default browser when you select its action. The provider receives the image when you paste or upload it on the provider's page.
 
-An Ubuntu 24.04 X11 test covered local project import, the item menu, image copy, image save, and cancellation. The copied and saved pixels matched the source fixture. A test opener checked the Bing and Google URLs. The test did not open a provider site or submit an image.
+macOS and Ubuntu 24.04 X11 tests passed image copy, image save, and cancellation. The copied and saved pixels matched the source fixtures. Local test openers verified the Bing and Google URLs. The Ubuntu check also covered project import and the item menu.
 
 | Provider | Chooser action | Browser action |
 | --- | --- | --- |
