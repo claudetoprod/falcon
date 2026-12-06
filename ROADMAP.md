@@ -54,7 +54,7 @@ The `.deb` from `1626c418` had SHA-256 `55c68228b3fb8a9d1270c4dae0bd28a1f69b6594
 
 ### Ubuntu Shared Toolbar Check (2026-12-06)
 
-On Ubuntu 24.04.4, the `.deb` from `c838aa6b` installed in an alternate dpkg root. The package SHA-256 was `3076b994e391c03de40f42185453a6662132e88dac7d9eac537688a8aa1c5cc2`. Home used the local Dashboard plugin in a private Xvfb and Openbox session. Home, the grid, the image viewer, and the PDF reader placed their controls on the same row. A paced image slider drag changed zoom from 100% to 645%. The 1280 × 800 window stayed at `(2,40)`. A zero-delay synthetic drag left zoom unchanged. The test did not establish that separate frames received those events. A clean-system install remains open.
+On Ubuntu 24.04.4, the `.deb` from `c838aa6b` installed in an alternate dpkg root. The package SHA-256 was `3076b994e391c03de40f42185453a6662132e88dac7d9eac537688a8aa1c5cc2`. Home used the local Dashboard plugin in a private Xvfb and Openbox session. Home, the grid, the image viewer, and the PDF reader placed their controls on the same row. A paced image slider drag changed zoom from 100% to 645%. The 1280 × 800 window stayed at `(2,40)`. A zero-delay synthetic drag left zoom unchanged. The test did not establish that separate frames received those events. A second drag used eight pointer moves at 50 ms intervals. Zoom reached 645% and the window kept the same position and size. A clean-system install remains open.
 
 ### Hosted Windows Drag Test (2026-12-06)
 
