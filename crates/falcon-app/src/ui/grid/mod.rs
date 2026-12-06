@@ -355,11 +355,6 @@ impl App {
         ui.ctx()
             .data_mut(|d| d.insert_temp(ui.scope_id().with("grid-offset"), offset));
         self.hover_media.end_frame(ui.ctx().cumulative_frame_nr());
-        if let Some((item, _, _)) = hovered
-            && egui::DragAndDrop::payload::<DragItems>(ui.ctx()).is_none()
-        {
-            self.prepare_drag_preview(lib, item);
-        }
         self.hover_preview(
             ui,
             lib,
