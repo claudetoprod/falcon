@@ -46,7 +46,7 @@ Eagle's alias extensions import as the format they stand for, whatever macOS cal
 
 | Formats | Eagle | Falcon | Status |
 | --- | --- | --- | --- |
-| pdf | pdf.js reader inside the window | macOS, Linux, and Windows share the PdfCraft reader. It supports search, text selection, rotation, spreads, links, passwords, attachments, layers, and print. The grid can show the first page. | Desktop search and PDF output to a file passed on macOS and Ubuntu. Windows passed 48 native reader checks. Its installed app displayed pages, found text, and opened the print dialog. Windows print output still needs a check. |
+| pdf | pdf.js reader inside the window | macOS, Linux, and Windows share the PdfCraft reader. It supports search, text selection, rotation, spreads, links, passwords, attachments, layers, and print. The grid can show the first page. | Desktop search and PDF output to a file passed on macOS and Ubuntu. On Windows, the installed app created and displayed a first-page thumbnail, found text, and opened the print dialog. Windows print output still needs a check. |
 | txt | Editable text | Editable text with autosave | Done |
 | doc, docx, xls, xlsx, key, pages, numbers | Image of the thumbnail | QuickLook render; key falls back to the preview picture in the file, where it has one (many have none) | Done |
 | ppt, pptx, potx | High-resolution render | QuickLook, redrawn at each zoom level up to 8192 px | Partial: past 8192 px the picture stops getting sharper. macOS hands these files back only as a bitmap or as HTML, with no PDF to draw by region; the cap is accepted as a limit |

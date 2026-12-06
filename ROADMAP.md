@@ -144,6 +144,10 @@ The installed Windows app played the six-second VP8 sample with bundled FFmpeg. 
 
 **Export to Computer** wrote a 3,398-byte copy of **Beta Azure.png**. Its SHA-256 matched the original. A separate multi-item drag copied two files into Windows Explorer. Both copies matched their sources, and Falcon kept both original items. On the first attempt, the test driver used logical screen coordinates at 150% scaling and selected one item. The successful run used the physical screen coordinates and confirmed both items were selected before the drag.
 
+### Windows PDF Desktop Checks (2026-12-06)
+
+On Windows 11, the installed `7d9f8b6a` app imported a three-page PDF into an empty library. Each page had a different heading and color. Falcon created a 480 × 621 thumbnail, and the grid showed the crimson first page.
+
 ## Release Status
 
 The internal alpha passed on Apple Silicon macOS 27, Ubuntu 24.04 x86-64, and Windows 11 x86-64. The five packages came from [candidate `7d9f8b6a`](#common-alpha-candidate-2026-12-06). Each system passed the daily library workflow, previews, original export, and recovery checks. Eagle reopened the shared library on both supported Eagle platforms.
