@@ -6,7 +6,7 @@ repository.workspace = true
 version.workspace = true
 edition.workspace = true
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "linux", windows))'.dependencies]
 pdfcraft-render = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }
 pdfcraft-print = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }
 pdfcraft-cos = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }

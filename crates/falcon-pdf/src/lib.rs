@@ -1,4 +1,4 @@
-//! PDF documents for Falcon’s shared reader on macOS and Linux.
+//! PDF documents for Falcon’s shared reader on macOS, Linux, and Windows.
 //!
 //! [`Document`] uses PdfCraft to inspect a document, render pages and tiles,
 //! find text, and read navigation and layer data. The viewer keeps its document
@@ -10,14 +10,14 @@
 mod tree;
 pub use tree::{LayerNode, OrderItem, layer_tree};
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod reader;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 pub use reader::{Document, open_for_print, print};
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod other;
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub use other::{Document, open_for_print, print};
 
 /// An RGBA picture, 8 bits per channel, rows top to bottom, opaque.

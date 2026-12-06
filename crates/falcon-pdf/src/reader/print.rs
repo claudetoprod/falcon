@@ -68,7 +68,7 @@ pub fn open_for_print(
     Ok(doc)
 }
 
-/// Prepares the selected sheets and writes the PDF or submits it to CUPS.
+/// Prepares the selected sheets and writes the PDF or submits a print job.
 pub fn print(
     path: &Path,
     password: Option<&str>,
@@ -107,18 +107,24 @@ pub fn print(
     match destination {
         Destination::Pdf(destination) => save_pdf(path, &destination, &bytes),
         Destination::Printer { name, copies } => {
-            if name.is_empty() || name.starts_with('-') {
+            if name.is_empty() || (cfg!(unix) && name.starts_with('-')) {
                 return Err(Error("invalid printer name".into()));
             }
-            let mut job = spool::Job {
+            let job = spool::Job {
                 printer: Some(name),
                 copies,
                 title: title.to_owned(),
-                options: vec![pdfcraft_print::paper_media_option(Some(paper.0), paper.1)],
                 ..Default::default()
             };
-            let sheets = pdfcraft_print::layout(&doc.page_sizes(), &settings).map_err(error)?;
-            pdfcraft_print::add_cups_orientation(&mut job.options, &sheets);
+            #[cfg(unix)]
+            let job = {
+                let mut job = job;
+                job.options
+                    .push(pdfcraft_print::paper_media_option(Some(paper.0), paper.1));
+                let sheets = pdfcraft_print::layout(&doc.page_sizes(), &settings).map_err(error)?;
+                pdfcraft_print::add_cups_orientation(&mut job.options, &sheets);
+                job
+            };
             spool::submit(&bytes, &job).map_err(error)?;
             Ok(())
         }

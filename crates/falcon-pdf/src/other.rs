@@ -7,7 +7,7 @@ use crate::{
     SearchOptions, Selection,
 };
 
-const READER_UNAVAILABLE: &str = "the PDF reader is available on macOS and Linux";
+const READER_UNAVAILABLE: &str = "the PDF reader is available on macOS, Linux, and Windows";
 
 /// PDF printing requires the shared reader.
 pub fn print(
@@ -16,7 +16,9 @@ pub fn print(
     _title: &str,
     _layers: Option<&[bool]>,
 ) -> Result<bool> {
-    Err(Error("PDF printing is available on macOS and Linux".into()))
+    Err(Error(
+        "PDF printing is available on macOS, Linux, and Windows".into(),
+    ))
 }
 
 /// PDF printing requires the shared reader.
@@ -25,7 +27,9 @@ pub fn open_for_print(
     _password: Option<&str>,
     _layers: Option<&[bool]>,
 ) -> Result<Document> {
-    Err(Error("PDF printing is available on macOS and Linux".into()))
+    Err(Error(
+        "PDF printing is available on macOS, Linux, and Windows".into(),
+    ))
 }
 
 /// A placeholder for the preview fallback.

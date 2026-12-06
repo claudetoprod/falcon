@@ -2,7 +2,7 @@
 //! the standard Helvetica font, so no other library is needed), plus a
 //! read-only check of a real PDF from the fixture library if one is there.
 
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 use std::path::{Path, PathBuf};
 

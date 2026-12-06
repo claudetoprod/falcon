@@ -2,7 +2,7 @@
 //! square in the layer "Red" and a blue square in "Blue", in the forms
 //! real files come in, and checks the pixels after each switch.
 
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 use std::path::{Path, PathBuf};
 
@@ -610,6 +610,7 @@ fn print_respects_permission_and_caps_the_raster_resolution() {
 }
 
 #[test]
+#[cfg(unix)]
 fn cups_gets_one_selected_sheet_and_the_requested_copy_count() {
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;

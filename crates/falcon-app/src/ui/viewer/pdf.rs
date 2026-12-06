@@ -23,7 +23,7 @@ use falcon_library::model::Item;
 use falcon_pdf::{Document, Hit, Link, LinkTarget, OutlineEntry, SearchOptions};
 
 mod layers;
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 mod print_ui;
 
 use crate::app::App;
@@ -1170,7 +1170,7 @@ struct Open {
     layers: layers::LayerSwitches,
     /// Print was asked for this frame.
     print: bool,
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     print_dialog: Option<print_ui::Dialog>,
     /// The pages are drawn for the grayscale preview.
     gray: bool,
@@ -1221,7 +1221,7 @@ impl Open {
             properties: false,
             outline_shown: None,
             print: false,
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             print_dialog: None,
             gray: false,
             layers: layers::LayerSwitches::default(),
@@ -1661,11 +1661,11 @@ pub(crate) struct PdfState {
 
 impl PdfState {
     pub(crate) fn print_dialog_open(&self) -> bool {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
         {
             self.open.as_ref().is_some_and(|o| o.print_dialog.is_some())
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
         {
             false
         }
@@ -1789,7 +1789,7 @@ impl App {
         screen: Rect,
     ) -> bool {
         let ctx = &parent.ctx().clone();
-        if !cfg!(any(target_os = "macos", target_os = "linux")) || !is_pdf(item) {
+        if !cfg!(any(target_os = "macos", target_os = "linux", windows)) || !is_pdf(item) {
             return false;
         }
         self.pdf.ensure(ctx, lib, item);
@@ -1869,7 +1869,7 @@ impl App {
             if let Some(o) = self.pdf.open.as_mut().filter(|o| o.properties) {
                 properties_dialog(o, ctx, item);
             }
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            #[cfg(any(target_os = "macos", target_os = "linux", windows))]
             if let Some(note) = self
                 .pdf
                 .open

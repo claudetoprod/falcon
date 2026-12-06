@@ -1,4 +1,4 @@
-#![cfg(any(target_os = "macos", target_os = "linux"))]
+#![cfg(any(target_os = "macos", target_os = "linux", windows))]
 
 use falcon_pdf::{Attachment, Document, Layer, LayerNode, Link, LinkTarget, OutlineEntry, Rect};
 

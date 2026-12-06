@@ -350,7 +350,7 @@ fn emptying_the_trash_removes_files() {
     );
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 #[test]
 fn pdf_import_matches_the_fixture_dimensions() {
     let Some(src) = fixture() else { return };

@@ -1782,7 +1782,7 @@ mod tests {
         assert!(embedded_only("a.pages", &sketch).is_none());
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
     #[test]
     fn previews_pdf_on_import_and_refresh() {
         let dir = tempfile::tempdir().unwrap();
@@ -1813,7 +1813,7 @@ mod tests {
         fs::write(&original, b"%PDF-1.7\ninvalid file\n").unwrap();
         assert!(pdf_page(&original, Some(thumbnail::max_side("pdf"))).is_none());
         // macOS can also try QuickLook. Keep this test independent of it.
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         assert!(lib.refresh_thumbnail(&id).is_err());
         assert_eq!(fs::read(preview).unwrap(), bytes);
     }
