@@ -7,12 +7,12 @@ Statuses: **Done** works as in Eagle. **Partial** exists but is missing options 
 | Area | Done | Partial | Missing (local) | Missing (online/plugin) |
 |---|---|---|---|---|
 | Main window: menus, shortcuts, toolbar, sidebar, layouts | 272 | 0 | 0 | 6 |
-| Viewers and file formats | 206 | 1 | 0 | 5 |
+| Viewers and file formats | 207 | 0 | 0 | 5 |
 | Search, filters and organising | 223 | 0 | 0 | 0 |
 | Import, export, library, preferences and integrations | 207 | 0 | 0 | 20 |
-| **Total** | 908 | 1 | 0 | 31 |
+| **Total** | 909 | 0 | 0 | 31 |
 
-Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The Partial row covers Windows and Linux support. The totals summarize the macOS code review against Eagle. Individual online and plugin rows also reflect later work. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
+Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The 909 completed checks include the 908 from the macOS reference and one for the shared PDF reader on Windows and Linux. Individual online and plugin rows also reflect later work. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
 
 **2026-12-05.** The PDFKit entries describe the earlier Mac reader. Falcon now uses PdfCraft for the shared reader on macOS, Linux, and Windows. See the [shared PDF reader](ROADMAP.md#shared-pdf-reader) for current features and platform checks.
 
@@ -661,7 +661,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Feature | Falcon | Falcon evidence or gap | Local? |
 | --- | --- | --- | --- |
 | Opens inside the main window with sidebar and inspector visible | Done | `F/ui/viewer/mod.rs` `fn viewer`, `F/ui/viewer/pdf.rs` `pdf_viewer` | local |
-| Works on Windows and Linux too | Partial | The PdfCraft reader is shared. The Ubuntu desktop reader and print-to-file checks passed. Windows passed 48 native reader checks. Its installed app found text on page two and opened the print dialog. Windows print output remains open. | local |
+| Works on Windows and Linux too | Done | The installed Ubuntu and Windows apps opened and searched multi-page PDFs and saved PDF output. Windows also passed 48 native reader checks. [Windows desktop checks](ROADMAP.md#windows-pdf-desktop-checks-2026-12-06) | local |
 | Continuous vertical page scrolling | Done | `F/ui/viewer/pdf.rs` `pages` | local |
 | Previous and next page buttons, n/j/p/k keys | Done | `F/ui/viewer/pdf.rs` `toolbar`, `key_action` | local |
 | Page number field and page count | Done | `F/ui/viewer/pdf.rs` `toolbar` | local |
@@ -684,7 +684,7 @@ Falcon now does the same: `fn viewer` draws every viewer in the central panel, r
 | Scroll modes: page, vertical, horizontal, wrapped | Done | Tools menu; page mode turns with n/p or the wheel at the page end; remembered per document | local |
 | Spread modes: none, odd, even (two-page) | Done | Tools menu; Page Fit and Page Width fit the spread | local |
 | Presentation mode (full screen) | Done | Tools ▸ Presentation Mode uses the app's presentation mode | local |
-| Print | Done | Tools ▸ Print uses the shared print path in `falcon_pdf::print`. The Mac Save as PDF and Ubuntu print-to-file checks passed. The Windows print dialog opened and returned to the same page after cancellation. Windows print output remains open. | local |
+| Print | Done | Tools ▸ Print uses the shared print path in `falcon_pdf::print`. Save as PDF passed on macOS, Ubuntu, and Windows. The Windows output retained all three pages and their text. Windows spooler output remains untested. | local |
 | Document properties dialog | Done | Tools ▸ Document Properties: file, size, metadata, dates, version, pages, page size with paper names, fast web view, password | local |
 | Password-protected PDFs | Done | `Document::open_with_password` (`unlockWithPassword`); the worker asks the UI and retries | local |
 | Clickable internal and external links | Done | `Document::links` from PDFKit annotations: GoTo and URL actions; only http, https and mailto open | local |
