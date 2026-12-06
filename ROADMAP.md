@@ -13,10 +13,10 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
 | Apple Silicon Mac | `ec1d7e65` package passed the shared PDF and Search by Image checks on macOS 27.0. Earlier `adbda4d9` package passed the core workflow. Separate CLI recovery checks passed on Apple Silicon. | Full daily-use check, visual comparison with Eagle, Eagle round trip, minimum macOS version, Developer ID signing, notarization, and public release |
-| Ubuntu 24.04 x86-64 | `adbda4d9` `.deb` and AppImage passed a private core media workflow. `ec1d7e65` passed shared PDF page, search, and print checks in Xvfb. | System installation, AppImage FUSE, wider glibc support, and other Linux gaps listed below |
-| Windows x86-64 | Hosted Windows CI passed for PR #30. The shared PDF crate passed MSVC checks on `1923f3ff`. | No installed Falcon candidate or native desktop test, plus installer signing and other Windows gaps listed below |
+| Ubuntu 24.04 x86-64 | The `ec1d7e65` `.deb` passed packaged PDF page and search checks, media playback, and Dashboard checks. Its `.deb` and AppImage passed artifact checks. | System installation, AppImage FUSE, wider glibc support, packaged print-to-file, and other Linux gaps listed below |
+| Windows x86-64 | Hosted Windows CI passed for PR #30. The shared PDF reader source passed MSVC checks on feature branch `d52ae38`. | No installed Falcon candidate or native desktop test, plus installer signing and other Windows gaps listed below |
 
-These results use separate development commits and do not describe one release candidate. No public release has been made. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
+These results use separate development commits and do not describe one release candidate. These development builds have no public release. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
 
 ### Development Verification (2026-12-05)
 
@@ -24,11 +24,11 @@ On macOS 27.0, the Apple Silicon disk image at `ec1d7e65` passed the three-page 
 
 The earlier Apple Silicon package at `adbda4d9` passed import, organization, search, preview, trash, restore, export, and reopen checks. CLI recovery tests also preserved library data after interrupted writes. Eagle 4.0.0 stopped at its first-run **No Network** screen. The test could not check an Eagle edit or library reopen in Eagle. Falcon reopened the same library and retained the expected item, folder, and tag.
 
-On Ubuntu 24.04.4, the `.deb` and AppImage from `adbda4d9` passed checksum and payload checks. A private Xvfb profile imported a generated PNG, searched for it, made a folder, added a tag, assigned the item, previewed, trashed, restored, and exported it. The app imported and played a VP8 WebM with FFmpeg from the package. The extracted AppImage reopened the image, folder, and tag. The test did not install the `.deb` or use AppImage FUSE. The package requires glibc 2.39, so it does not establish broader Ubuntu support.
+On Ubuntu 24.04.4, the `ec1d7e65` `.deb` passed the packaged media workflow and Dashboard checks. It played a generated VP8 WebM with FFmpeg from the package. The extracted AppImage showed the grid. The `.deb` and AppImage payloads passed artifact checks, and the seven FFmpeg and dav1d libraries matched the prior package prefix. Their SHA-256 values were `073c727326aa5e1c4aa9f727e49251b90a4fd98c94b839dab22d13609c693bf2` for the `.deb` and `5627cec9b747c3194975d68a01910190d93136c6024f0a86b6b6d547ffb1e8a4` for the AppImage. The test did not install the `.deb` or use AppImage FUSE. The package requires glibc 2.39, so it does not establish broader Ubuntu support.
 
-A separate private Xvfb run at `ec1d7e65` opened a generated two-page PDF. Page two showed `SECOND PAGE ORCHID`. Zoom reached 124%. Search for `ORCHID` found one highlighted match. Save as PDF with page two and landscape produced one 792 × 612 point page with the expected text. The PDF checks passed 38 of 38 contracts, and the library preview test passed 1 of 1.
+A private Xvfb run of the `ec1d7e65` packaged `.deb` opened a generated two-page PDF. Page two showed `SECOND PAGE ORCHID`. Zoom reached 136%. Search for `ORCHID` found one highlighted match. Print-to-file with page two and landscape passed only in the debug build, not the package. The PDF checks passed 38 of 38 contracts, and the library preview test passed 1 of 1.
 
-On Windows, the hosted PR #30 workflow passed. The shared PDF reader passed `cargo check` and strict crate Clippy for `x86_64-pc-windows-msvc` on `1923f3ff`. The Windows test host showed online in Tailscale, but SSH timed out. No installed Falcon candidate was available, so no native app, print, or library workflow was tested.
+On Windows, the hosted PR #30 workflow passed. The shared PDF reader source passed `cargo check`, strict crate Clippy, and a library build for `x86_64-pc-windows-msvc` on feature branch `d52ae38`. Primary commit `1923f3ff` selected the `other.rs` fallback, so its crate check did not exercise the shared reader. The Windows test host showed online in Tailscale, but SSH timed out. No installed Falcon candidate was available, so no native app, reader, print, or library workflow was tested.
 
 ### Common Handoff Checklist
 
@@ -94,7 +94,7 @@ Falcon uses the same PdfCraft v0.23.2 renderer and egui reader on macOS and Linu
 
 The print dialog uses the selected pages and layers. Select **Save as PDF** to export the sheets, or choose a printer configured in CUPS. Use **Open in Default App** on Windows. [PDF reader guide](docs/src/app.md#pdf-viewer)
 
-**2026-12-05.** The Apple Silicon package at `ec1d7e65` passed page navigation, zoom, search, a separate preview window, and Save as PDF in macOS 27.0. The Ubuntu Xvfb run at the same commit passed page navigation, search, and Save as PDF. The Windows reader crate passed MSVC check and strict Clippy on `1923f3ff`, but no native Windows reader test ran.
+**2026-12-05.** The Apple Silicon package at `ec1d7e65` passed page navigation, zoom, search, a separate preview window, and Save as PDF in macOS 27.0. The Ubuntu packaged `.deb` at the same commit passed page navigation, zoom, and search. Print-to-file passed only in the debug build. The shared PDF reader source passed MSVC check, strict crate Clippy, and library build on feature branch `d52ae38`. Primary commit `1923f3ff` selected the `other.rs` fallback and did not exercise that source. Native Windows GUI and print tests remain open.
 
 ## Left
 
