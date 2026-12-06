@@ -153,11 +153,11 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     session.hover = None;
                     session.hovering = false;
                 }
-                DndEvent::DropFailed { .. } => session.own_offer = false,
                 DndEvent::Dropped {
                     paths,
                     x,
                     y,
+                    local,
                     action,
                     completion_id,
                     ..
@@ -165,9 +165,7 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     if let Some(id) = completion_id {
                         session.dnd.complete_drop(id, false);
                     }
-                    // Reading the offered files can finish after another
-                    // grid drag starts. Keep the ownership seen at hover.
-                    if std::mem::take(&mut session.own_offer) {
+                    if local {
                         own_paths.extend(paths);
                     } else if action == DropAction::Copy {
                         dropped.extend(paths);
