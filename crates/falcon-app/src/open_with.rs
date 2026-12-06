@@ -154,6 +154,12 @@ pub fn open_url(url: &str) {
     }
 }
 
+/// Opens a web link in the browser and reports failure. Run on a worker.
+pub fn open_url_checked(url: &str) -> std::io::Result<()> {
+    let args = url_args(url).ok_or_else(|| std::io::Error::other("Invalid web link"))?;
+    platform::open_url_checked(args)
+}
+
 #[cfg(windows)]
 pub use platform::shell_open;
 
@@ -306,6 +312,17 @@ mod platform {
         run_open(args);
     }
 
+    pub fn open_url_checked(args: Vec<std::ffi::OsString>) -> std::io::Result<()> {
+        let status = std::process::Command::new("/usr/bin/open")
+            .args(args)
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(status.to_string()))
+        }
+    }
+
     pub fn open_in(app: &Path, files: &[PathBuf]) {
         run_open(open_args(files, Some(app)));
     }
@@ -376,21 +393,39 @@ mod platform {
 
     /// Runs `work` on a short-lived thread with COM set up the way the shell
     /// functions ask, so the UI never waits on them.
+    fn shell_com<T>(work: impl FnOnce() -> T) -> T {
+        // SAFETY: COM is initialised and released on this thread alone.
+        let started = unsafe {
+            CoInitializeEx(
+                ptr::null(),
+                (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+            )
+        };
+        let result = work();
+        if started >= 0 {
+            // SAFETY: paired with the call above.
+            unsafe { CoUninitialize() };
+        }
+        result
+    }
+
     fn on_shell_thread(work: impl FnOnce() + Send + 'static) {
-        std::thread::spawn(move || {
-            // SAFETY: COM is initialised and released on this thread alone.
-            let started = unsafe {
-                CoInitializeEx(
-                    ptr::null(),
-                    (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
-                )
-            };
-            work();
-            if started >= 0 {
-                // SAFETY: paired with the call above.
-                unsafe { CoUninitialize() };
-            }
-        });
+        std::thread::spawn(move || shell_com(work));
+    }
+
+    fn execute(target: &OsStr) -> isize {
+        let (verb, target) = (wide(OsStr::new("open")), wide(target));
+        // SAFETY: both strings are NUL-terminated and outlive the call.
+        unsafe {
+            ShellExecuteW(
+                ptr::null_mut(),
+                verb.as_ptr(),
+                target.as_ptr(),
+                ptr::null(),
+                ptr::null(),
+                SW_SHOWNORMAL,
+            ) as isize
+        }
     }
 
     /// Hands `target`, a file or an address, to the shell, which opens it in
@@ -398,18 +433,7 @@ mod platform {
     /// the name can be read as anything else.
     pub fn shell_open(target: OsString) {
         on_shell_thread(move || {
-            let (verb, target) = (wide(OsStr::new("open")), wide(&target));
-            // SAFETY: both strings are NUL-terminated and outlive the call.
-            unsafe {
-                ShellExecuteW(
-                    ptr::null_mut(),
-                    verb.as_ptr(),
-                    target.as_ptr(),
-                    ptr::null(),
-                    ptr::null(),
-                    SW_SHOWNORMAL,
-                )
-            };
+            execute(&target);
         });
     }
 
@@ -422,6 +446,17 @@ mod platform {
     pub fn open_url(args: Vec<OsString>) {
         if let Some(url) = args.into_iter().last() {
             shell_open(url);
+        }
+    }
+
+    pub fn open_url_checked(args: Vec<OsString>) -> std::io::Result<()> {
+        let result = shell_com(|| execute(&args[1]));
+        if result > 32 {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!(
+                "ShellExecute returned {result}"
+            )))
         }
     }
 
@@ -515,6 +550,19 @@ mod platform {
     pub fn open_url(args: Vec<OsString>) {
         if let Some(url) = args.into_iter().last() {
             xdg_open(url);
+        }
+    }
+
+    pub fn open_url_checked(args: Vec<OsString>) -> std::io::Result<()> {
+        let status = Command::new("xdg-open")
+            .arg(&args[1])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(status.to_string()))
         }
     }
 

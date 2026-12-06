@@ -7,6 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use super::handoff;
 use crate::locale::tr;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -110,6 +111,7 @@ impl Project {
             }
         }
         let mut manifest = manifest;
+        manifest.image_handoff()?;
         let url = &manifest.main.url;
         if url.starts_with("//") || url.contains([':', '\\', '?', '#']) {
             return Err("main.url must name a local HTML file in the plugin folder.".into());
@@ -161,6 +163,7 @@ impl Project {
 
     pub fn is_home(&self) -> bool {
         self.source_valid
+            && !self.is_image_handoff()
             && self
                 .manifest
                 .other
@@ -168,6 +171,22 @@ impl Project {
                 .and_then(|v| v.get("placement"))
                 .and_then(Value::as_str)
                 == Some("home")
+    }
+
+    pub fn is_image_handoff(&self) -> bool {
+        self.source_valid && self.manifest.handoff_value().is_some()
+    }
+}
+
+impl Manifest {
+    fn handoff_value(&self) -> Option<&Value> {
+        self.other.get("falcon")?.get("imageHandoff")
+    }
+
+    pub fn image_handoff(&self) -> Result<Option<handoff::Definition>, String> {
+        self.handoff_value()
+            .map(handoff::Definition::parse)
+            .transpose()
     }
 }
 

@@ -1,4 +1,4 @@
-(function (entry, token, storageEntries, storageLimit, manifest, initialGeneration, initialLibrary, inline) {
+(function (entry, token, storageEntries, storageLimit, manifest, initialGeneration, initialLibrary, inline, initialHandoff) {
     "use strict";
 
     const page = new URL(location.href);
@@ -50,16 +50,16 @@
         return Promise.all(callbacks[name].slice().map(callback => invoke(callback, payload)));
     }
 
-    function request(method, args) {
+    function request(method, args, timeout = 15000) {
         if (closing) return Promise.reject(new Error("The plugin window is closing"));
         if (!generation) return Promise.reject(new Error("The plugin window is starting"));
         if (pending.size >= 64) return Promise.reject(new Error("Too many plugin requests"));
         const id = ++nextId;
         return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => {
+            const timer = timeout && setTimeout(() => {
                 pending.delete(id);
                 reject(new Error("The Falcon request timed out"));
-            }, 15000);
+            }, timeout);
             pending.set(id, { resolve, reject, timer });
             try {
                 send({ type: "call", id, generation, method, args });
@@ -210,8 +210,31 @@
         });
     }
 
+    function imageHandoff(initial) {
+        let clicked;
+        const phase = Function.call.bind(Object.getOwnPropertyDescriptor(Event.prototype, "eventPhase").get);
+        const button = Function.call.bind(Object.getOwnPropertyDescriptor(MouseEvent.prototype, "button").get);
+        window.addEventListener("click", event => {
+            if (event.isTrusted && button(event) === 0) clicked = event;
+        }, true);
+        return Object.freeze({
+            item: initial.item && Object.freeze(initial.item),
+            preview: () => request("falcon.imageHandoff.preview", []),
+            open(destination, event) {
+                if (!event || clicked !== event || !event.isTrusted || phase(event) === 0) {
+                    throw new TypeError("Choose an image destination with a click");
+                }
+                clicked = undefined;
+                return request("falcon.imageHandoff.open", [destination], 0);
+            },
+        });
+    }
+
     const eagle = Object.freeze({
         ...(inline ? { falcon: homeGestures() } : {}),
+        ...(!inline && initialHandoff ? {
+            falcon: Object.freeze({ imageHandoff: imageHandoff(initialHandoff) }),
+        } : {}),
         onPluginCreate: callback => observe("create", callback),
         onPluginRun: callback => observe("run", callback),
         onPluginShow: callback => observe("show", callback),

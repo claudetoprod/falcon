@@ -57,6 +57,7 @@ impl BrowserStart {
             manifest,
             generation,
             library,
+            image_handoff,
         } = init
         else {
             return Err(io::Error::other("missing plugin window initialization"));
@@ -82,6 +83,7 @@ impl BrowserStart {
             generation,
             &library,
             inline,
+            image_handoff,
         ))?;
         Ok(Self {
             source: BrowserSource {

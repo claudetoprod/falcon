@@ -18,6 +18,10 @@ pub fn file_dialog() -> rfd::FileDialog {
     platform::file_dialog()
 }
 
+pub fn async_file_dialog() -> rfd::AsyncFileDialog {
+    platform::async_file_dialog()
+}
+
 /// An `rfd::MessageDialog`, owned by the main window where that matters.
 pub fn message_dialog() -> rfd::MessageDialog {
     platform::message_dialog()
@@ -72,6 +76,14 @@ mod platform {
         }
     }
 
+    pub fn async_file_dialog() -> rfd::AsyncFileDialog {
+        let dialog = rfd::AsyncFileDialog::new();
+        match OWNER.get() {
+            Some(hwnd) => dialog.set_parent(&Owner(hwnd)),
+            None => dialog,
+        }
+    }
+
     pub fn message_dialog() -> rfd::MessageDialog {
         let dialog = rfd::MessageDialog::new();
         match OWNER.get() {
@@ -87,6 +99,10 @@ mod platform {
 
     pub fn file_dialog() -> rfd::FileDialog {
         rfd::FileDialog::new()
+    }
+
+    pub fn async_file_dialog() -> rfd::AsyncFileDialog {
+        rfd::AsyncFileDialog::new()
     }
 
     pub fn message_dialog() -> rfd::MessageDialog {

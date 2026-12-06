@@ -565,15 +565,15 @@ fn item_value(item: &Item, fields: Option<&[String]>) -> Value {
 }
 
 /// The host sends local thumbnails as raster data URLs and keeps paths private.
-fn thumbnail(library: &Library, item: &Item) -> Option<String> {
-    const MAX_BYTES: u64 = 4 * 1024 * 1024;
+pub(super) fn one_component(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    matches!(components.next(), Some(Component::Normal(_)))
+        && components.next().is_none()
+        && !name.contains(['/', '\\'])
+}
 
-    fn one_component(name: &str) -> bool {
-        let mut components = Path::new(name).components();
-        matches!(components.next(), Some(Component::Normal(_)))
-            && components.next().is_none()
-            && !name.contains(['/', '\\'])
-    }
+pub(super) fn thumbnail(library: &Library, item: &Item) -> Option<String> {
+    const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
     if !one_component(&item.id) || item.remove_thumbnail == Some(true) {
         return None;

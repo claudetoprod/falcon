@@ -38,6 +38,9 @@ impl App {
             opened = true;
         }
         self.open_menu(ui, &crate::ui::viewer::open::originals(lib, targets));
+        if targets == [item.id.as_str()] {
+            self.plugin_item_menu(ui, lib, item);
+        }
         if targets.len() == 1 && self.ws.scope != Scope::Trash {
             self.location_menu(ui, lib, item);
         }

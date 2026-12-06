@@ -1,3 +1,4 @@
+mod handoff;
 mod home;
 #[cfg(target_os = "linux")]
 mod inline_linux;
@@ -9,11 +10,11 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, Weak, mpsc};
 
 use eframe::egui::{self, Pos2, Ui};
-use falcon_library::Library;
+use falcon_library::{Library, model::Item};
 use falcon_plugin_protocol::{HostMessage, WindowConfig, WindowMessage};
 use serde_json::Value;
 
-use self::library::{Navigation, Reply, dispatch, identity};
+use self::library::{LibraryView, Navigation, Reply, dispatch, identity};
 use self::registry::{Project, Registry};
 use self::session::Session;
 use crate::app::{App, Shared, lock};
@@ -27,7 +28,19 @@ enum Action {
     Import,
     Open(String),
     OpenWindow(String),
+    OpenForItem(String, ChosenItem),
     Remove(String),
+}
+
+struct ChosenItem {
+    id: String,
+    library: Weak<Mutex<Library>>,
+}
+
+struct Init {
+    name: String,
+    message: HostMessage,
+    image_handoff: Option<handoff::Session>,
 }
 
 struct Binding {
@@ -51,6 +64,7 @@ pub(crate) struct State {
     binding: Option<Binding>,
     generation: u64,
     home: home::Home,
+    handoff_clipboard: Option<arboard::Clipboard>,
 }
 
 impl State {
@@ -137,6 +151,40 @@ impl State {
 }
 
 impl App {
+    pub(crate) fn plugin_item_menu(&mut self, ui: &mut Ui, lib: &Library, item: &Item) {
+        if !handoff::eligible(item) || self.ws.scope == Scope::Trash {
+            return;
+        }
+        let Some(library) = self.ws.lib.as_ref() else {
+            return;
+        };
+        let Ok(registry) = self.plugins.registry() else {
+            return;
+        };
+        let mut projects = registry
+            .projects()
+            .iter()
+            .filter(|project| project.is_image_handoff());
+        if projects.clone().next().is_none()
+            || LibraryView::new(lib, &self.ws.org.unlocked, &[])
+                .item(&item.id)
+                .is_none()
+        {
+            return;
+        }
+        if let Some(project) = projects.find(|project| ui.button(&project.manifest.name).clicked())
+        {
+            self.plugins.action = Some(Action::OpenForItem(
+                project.manifest.id.clone(),
+                ChosenItem {
+                    id: item.id.clone(),
+                    library: Arc::downgrade(library),
+                },
+            ));
+            ui.close();
+        }
+    }
+
     pub(crate) fn plugin_home_available(&mut self) -> bool {
         self.plugins.home_project().is_some()
     }
@@ -215,10 +263,11 @@ impl App {
             Some(Action::Remove(id)) => self.remove_local_plugin(&id),
             Some(Action::Open(id)) => {
                 if !self.select_home_project(&id) {
-                    open = Some(id);
+                    open = Some((id, None));
                 }
             }
-            Some(Action::OpenWindow(id)) => open = Some(id),
+            Some(Action::OpenWindow(id)) => open = Some((id, None)),
+            Some(Action::OpenForItem(id, item)) => open = Some((id, Some(item))),
             None => {}
         }
         if self.ws.scope == Scope::Home && !self.plugin_home_available() {
@@ -259,8 +308,9 @@ impl App {
         windows.retain_mut(|(_, session)| self.poll_plugin(session, &lib, generation));
         self.plugins.windows = windows;
 
-        if let Some(id) = open
-            && let Err(error) = self.open_local_plugin(&id, &lib, generation)
+        if let Some((id, item)) = open
+            && let Err(error) =
+                self.open_local_plugin(&id, &lib, generation, item.as_ref(), &shared)
         {
             self.plugin_error(tr("Could not open plugin"), &error);
         }
@@ -275,8 +325,11 @@ impl App {
                     .home_project()
                     .map(|project| project.manifest.id.clone())
                     .map(|id| {
-                        self.plugin_init(&id, &lib, generation)
-                            .map(|(name, init)| (id, name, init))
+                        let init = self.plugin_init(&id, &lib, generation, None)?;
+                        if init.image_handoff.is_some() {
+                            return Err("Image handoff projects open in their own windows.".into());
+                        }
+                        Ok((id, init.name, init.message))
                     })
             } else {
                 None
@@ -358,16 +411,41 @@ impl App {
         id: &str,
         lib: &Library,
         generation: u64,
+        chosen: Option<&ChosenItem>,
+        shared: &Shared,
     ) -> Result<(), String> {
+        if chosen.is_some_and(|item| !item.library.ptr_eq(&Arc::downgrade(shared))) {
+            return Err(tr("The active library changed").into());
+        }
         if let Some(index) = self.plugins.windows.iter().position(|(key, _)| key == id) {
-            if self.plugins.windows[index].1.send(HostMessage::Show) {
+            let session = &self.plugins.windows[index].1;
+            if chosen.is_none()
+                && session.image_handoff.is_none()
+                && session.send(HostMessage::Show)
+            {
                 return Ok(());
             }
             self.plugins.windows.remove(index);
         }
 
-        let (name, init) = self.plugin_init(id, lib, generation)?;
-        let session = Session::spawn(name, init, &self.ctx).map_err(|e| e.to_string())?;
+        let selected = chosen.map(|item| item.id.clone()).or_else(|| {
+            let [id] = self.ws.selected.as_slice() else {
+                return None;
+            };
+            Some(id.clone())
+        });
+        let init = self.plugin_init(id, lib, generation, selected.as_deref())?;
+        if chosen.is_some()
+            && init
+                .image_handoff
+                .as_ref()
+                .is_none_or(|handoff| !handoff.has_item())
+        {
+            return Err(tr("The selected image is unavailable").into());
+        }
+        let mut session =
+            Session::spawn(init.name, init.message, &self.ctx).map_err(|e| e.to_string())?;
+        session.image_handoff = init.image_handoff;
         self.plugins.windows.push((id.to_string(), session));
         Ok(())
     }
@@ -377,7 +455,8 @@ impl App {
         id: &str,
         lib: &Library,
         generation: u64,
-    ) -> Result<(String, HostMessage), String> {
+        selected: Option<&str>,
+    ) -> Result<Init, String> {
         let registry = self.plugins.registry()?;
         let registered = registry
             .projects()
@@ -385,6 +464,14 @@ impl App {
             .find(|p| p.manifest.id == id)
             .ok_or_else(|| tr("This local plugin project is no longer registered").to_string())?;
         let Project { root, manifest, .. } = registered.reload()?;
+        let image_handoff = manifest.image_handoff()?.map(|definition| {
+            let item = (self.ws.scope != Scope::Trash)
+                .then_some(selected)
+                .flatten()
+                .and_then(|id| LibraryView::new(lib, &self.ws.org.unlocked, &[]).item(id))
+                .filter(|item| handoff::eligible(item));
+            handoff::Session::new(definition, item)
+        });
         let window = &manifest.main;
         let config = WindowConfig {
             entry: std::path::PathBuf::from(&window.url),
@@ -396,15 +483,26 @@ impl App {
         };
         let storage_dir = registry.storage_dir(id);
         std::fs::create_dir_all(&storage_dir).map_err(|error| error.to_string())?;
-        let init = HostMessage::Init {
+        let message = HostMessage::Init {
             root,
             config,
             generation,
-            library: identity(lib),
+            library: if image_handoff.is_some() {
+                Value::Null
+            } else {
+                identity(lib)
+            },
+            image_handoff: image_handoff
+                .as_ref()
+                .map(|handoff| Box::new(handoff.context())),
             storage_dir,
             manifest: serde_json::to_value(&manifest).map_err(|error| error.to_string())?,
         };
-        Ok((manifest.name, init))
+        Ok(Init {
+            name: manifest.name,
+            message,
+            image_handoff,
+        })
     }
 
     fn poll_plugin(&mut self, session: &mut Session, lib: &Library, generation: u64) -> bool {
@@ -423,13 +521,34 @@ impl App {
                     method,
                     args,
                 })) => {
-                    let result = if requested == generation {
-                        self.plugin_call(lib, &method, &args, false)
-                    } else {
+                    let result = if requested != generation {
                         Err(tr("The active library changed").into())
+                    } else if let Some(handoff) = &mut session.image_handoff {
+                        match (method.as_str(), args.as_array().map(Vec::as_slice)) {
+                            ("falcon.imageHandoff.preview", Some([])) => {
+                                Ok(Some(handoff.preview(lib, &self.ws.org.unlocked)))
+                            }
+                            ("falcon.imageHandoff.open", Some([Value::String(destination)]))
+                                if session.ready && !self.any_modal_open() =>
+                            {
+                                handoff
+                                    .start(
+                                        lib,
+                                        &self.ws.org.unlocked,
+                                        id,
+                                        destination,
+                                        self.ctx.clone(),
+                                    )
+                                    .map(|()| None)
+                            }
+                            _ => Err("This call is unavailable in an image handoff window".into()),
+                        }
+                    } else {
+                        self.plugin_call(lib, &method, &args, false).map(Some)
                     };
                     let response = match result {
-                        Ok(result) => HostMessage::Result { id, result },
+                        Ok(Some(result)) => HostMessage::Result { id, result },
+                        Ok(None) => continue,
                         Err(message) => HostMessage::Error { id, message },
                     };
                     if !session.send(response) {
@@ -440,7 +559,19 @@ impl App {
                     self.plugin_error(&session.name, &error.to_string());
                     return false;
                 }
-                Err(mpsc::TryRecvError::Empty) => return true,
+                Err(mpsc::TryRecvError::Empty) => {
+                    if let Some(handoff) = &mut session.image_handoff
+                        && let Some(response) = handoff.poll(
+                            lib,
+                            &self.ws.org.unlocked,
+                            &mut self.plugins.handoff_clipboard,
+                            self.ctx.clone(),
+                        )
+                    {
+                        return session.send(response);
+                    }
+                    return true;
+                }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     if !session.ready && !session.reported_error {
                         let Some(error) = session.startup_error() else {

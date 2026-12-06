@@ -26,6 +26,18 @@ pub struct WindowConfig {
     pub min_height: Option<u32>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct HandoffItem {
+    pub id: String,
+    pub name: String,
+    pub ext: String,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct ImageHandoff {
+    pub item: Option<HandoffItem>,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum HostMessage {
@@ -36,6 +48,8 @@ pub enum HostMessage {
         manifest: Value,
         generation: u64,
         library: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        image_handoff: Option<Box<ImageHandoff>>,
     },
     LibraryChanged {
         generation: u64,

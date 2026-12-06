@@ -17,6 +17,7 @@ pub(super) struct Session {
     pub(super) name: String,
     pub(super) ready: bool,
     pub(super) reported_error: bool,
+    pub(super) image_handoff: Option<super::handoff::Session>,
 }
 
 impl Session {
@@ -80,6 +81,7 @@ impl Session {
             name,
             ready: false,
             reported_error: false,
+            image_handoff: None,
         };
         std::thread::Builder::new()
             .name("falcon-plugin-output".into())
