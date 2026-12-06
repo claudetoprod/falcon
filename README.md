@@ -16,7 +16,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-x86--64-2f7bf5?style=flat-square&logo=windows">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x86--64-2f7bf5?style=flat-square&logo=linux">
   <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: early alpha" src="https://img.shields.io/badge/status-early%20alpha-d69e2e?style=flat-square">
+  <a href="#status"><img alt="Public release: early alpha" src="https://img.shields.io/badge/public%20release-early%20alpha-d69e2e?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -123,7 +123,7 @@ Every screenshot here is the real app at work on public-domain art. The credits 
 
 **On 64-bit Windows,** [download the installer](https://claudetoprod.github.io/falcon/#windows) and run it. It installs for you alone, without admin rights. Or get the [portable .zip](https://claudetoprod.github.io/falcon/#windows-portable), unzip it anywhere and run `Falcon\falcon-app.exe`, with nothing to install. Falcon isn't code-signed, so on first run Windows SmartScreen warns you: click More info, then Run anyway. Some features aren't on Windows yet; the download page lists them.
 
-**On Linux,** download the [AppImage](https://claudetoprod.github.io/falcon/#linux) (any distribution) or the [.deb](https://claudetoprod.github.io/falcon/#deb) (Ubuntu, Debian). Some features aren't on Linux yet; the download page lists them.
+**On x86-64 Linux,** download the [AppImage](https://claudetoprod.github.io/falcon/#linux) or the [.deb package](https://claudetoprod.github.io/falcon/#deb). The Linux checks cover Ubuntu 24.04.
 
 Local plugin windows on Linux require WebKitGTK 4.1. On Debian or Ubuntu, install `libwebkit2gtk-4.1-0` to use these windows. Falcon can open a library without this package. On Windows, plugin windows use the Microsoft Edge WebView2 Runtime.
 
@@ -170,7 +170,9 @@ cargo run -p falcon -- serve ~/Pictures/Inspiration.library     # local HTTP API
 
 ## Status
 
-Falcon is early alpha and unsigned: the everyday workflow works, about 99% of Eagle's local features are done, and the [roadmap](ROADMAP.md) lists what is left. [PARITY.md](PARITY.md) checks every feature against Eagle 4.0.0, [FORMATS.md](FORMATS.md) lists the file formats and [PLUGINS.md](PLUGINS.md) lists Eagle's plugins, which falcon does not have; Actions and Export in Format are built in. Back up a library before trying it, and don't edit the same library in two apps at once.
+The public download is [Falcon v0.1.4](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4), an early alpha. The newer candidate `7d9f8b6a` passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. On each system, Falcon kept library edits after restart and exported files that matched the originals byte for byte. Eagle reopened the edited library on macOS and Windows. The [release status](ROADMAP.md#release-status) lists the checks and remaining release work.
+
+The [feature map](PARITY.md) compares Falcon with Eagle 4.0.0. The [format inventory](FORMATS.md) lists file support, and the [plugin guide](PLUGINS.md) describes local window plugins. Actions and Export in Format are built in. Back up your library before you try Falcon. Edit a library in one app at a time.
 
 Falcon is an independent project. It is not affiliated with, endorsed by or sponsored by Eagle or its developers. "Eagle" is a trademark of its respective owner and appears here only to describe file-format compatibility.
 
