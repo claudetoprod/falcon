@@ -83,6 +83,7 @@ pub struct App {
     pub(crate) open_apps: crate::open_with::AppCache,
     /// Recently opened libraries, newest first.
     pub(crate) recent: Vec<PathBuf>,
+    pub(crate) last_scopes: HashMap<PathBuf, crate::logic::Scope>,
     /// Folders items were last added to, newest first (`app/commands/items.rs`).
     pub(crate) recent_folders: Vec<String>,
     /// The Rename dialog for several items, and the template it used last.
@@ -263,6 +264,7 @@ impl App {
             fetches: Default::default(),
             open_apps: Default::default(),
             recent: Vec::new(),
+            last_scopes: Default::default(),
             recent_folders: Vec::new(),
             item_rename: None,
             rename_template: "Untitled - %N".into(),
@@ -337,6 +339,7 @@ impl App {
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
             .unwrap_or_default();
+        app.last_scopes = saved.last_scopes;
         app.welcomed = crate::ui::dialogs::library::already_welcomed(
             saved.welcomed,
             saved.recent.len(),

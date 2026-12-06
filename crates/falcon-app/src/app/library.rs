@@ -149,7 +149,9 @@ impl App {
     /// the empty window). It starts with the shown library's sort and
     /// layout.
     pub(crate) fn add_workspace(&mut self, lib: Shared) {
+        let startup = self.startup_scope(&lock(&lib), Scope::All);
         let mut ws = Workspace::new(&self.ctx, Some(lib));
+        ws.scope = startup;
         ws.sort = self.ws.sort;
         ws.increase = self.ws.increase;
         ws.layout = self.ws.layout;
@@ -193,6 +195,9 @@ impl App {
             }
             None => return,
         };
+        if let Some(root) = &closed.root {
+            self.last_scopes.insert(root.clone(), closed.scope.clone());
+        }
         self.plugins.active_workspace_changed(self.ws.lib.as_ref());
         let ai_run = crate::actions::ai::background::settle_closing(&mut closed);
         if let Err(e) = closed.flush_and_backup() {

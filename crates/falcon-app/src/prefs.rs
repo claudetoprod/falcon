@@ -17,6 +17,7 @@ use crate::shortcuts::{Recorder, Shortcuts};
 use crate::theme::{self as t, Theme, font};
 
 pub mod mcp;
+pub(crate) mod startup;
 
 /// Eagle's own API port, which falcon must never take.
 pub const EAGLE_PORT: u16 = 41595;
@@ -28,6 +29,8 @@ pub const PORT_SPAN: u16 = 5;
 #[derive(serde::Serialize, serde::Deserialize, Clone, PartialEq, Debug)]
 #[serde(default)]
 pub struct Prefs {
+    pub startup_destination: startup::Destination,
+    pub startup_folder_id: Option<String>,
     /// Preferences ▸ AI Search: use the model once it's installed.
     pub ai_search: bool,
     /// Eagle's Dock icon option: closing the main window hides falcon and
@@ -331,6 +334,8 @@ impl SidebarSections {
 impl Default for Prefs {
     fn default() -> Self {
         Prefs {
+            startup_destination: startup::Destination::default(),
+            startup_folder_id: None,
             ai_search: true,
             keep_dock_icon: true,
             color_space: crate::colorspace::ColorSpace::default(),
@@ -1494,7 +1499,7 @@ fn general(p: &mut Page, d: &mut Draft, login: &crate::login_item::Status) {
             }
         },
     );
-    p.block(tr_key("Startup"), &["startup", "login", "log in", "open at login", "launch", "start", "dock", "close", "quit"], |ui| {
+    p.block(tr_key("Startup"), &["startup", "login", "log in", "open at login", "launch", "start", "dock", "close", "quit", "destination", "home"], |ui| {
         use crate::login_item::Status;
         let usable = !matches!(login, Status::Unavailable(_));
         ui.add_enabled(usable, egui::Checkbox::new(&mut d.launch_at_login, tr("Open Falcon when you log in")));
@@ -1505,6 +1510,7 @@ fn general(p: &mut Page, d: &mut Draft, login: &crate::login_item::Status) {
             Status::Unavailable(why) => note(ui, why),
             _ => {}
         }
+        startup::settings(ui, &mut d.prefs);
     });
     p.block(
         tr_key("Importing"),

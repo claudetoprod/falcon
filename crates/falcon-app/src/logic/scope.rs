@@ -46,7 +46,7 @@ pub fn sidebar_step(
 }
 
 /// Which sidebar entry is active.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Scope {
     #[default]
     All,

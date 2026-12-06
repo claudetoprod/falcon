@@ -31,6 +31,7 @@ pub(crate) struct Saved {
     pub(crate) library: Option<PathBuf>,
     /// Every open library, in switcher order, and which one is shown.
     pub(crate) libraries: Vec<PathBuf>,
+    pub(crate) last_scopes: HashMap<PathBuf, Scope>,
     pub(crate) active: Option<usize>,
     pub(crate) tile: Option<f32>,
     pub(crate) sort: Option<String>,
@@ -581,8 +582,16 @@ impl App {
             .iter(&self.ws)
             .filter_map(|w| w.root.clone())
             .collect();
+        self.last_scopes
+            .retain(|path, _| self.recent.contains(path));
+        for ws in self.others.iter(&self.ws) {
+            if let Some(root) = &ws.root {
+                self.last_scopes.insert(root.clone(), ws.scope.clone());
+            }
+        }
         let saved = Saved {
             library: self.ws.root.clone(),
+            last_scopes: self.last_scopes.clone(),
             active: (!libraries.is_empty()).then_some(self.others.slot()),
             libraries,
             tile: Some(self.tile),
@@ -666,6 +675,7 @@ mod tests {
         m.set_string_raw(r#"(library: Some("/x/A.library"), tile: Some(150.0), recent: ["/x/A.library", "/x/B.library"], prefs: (backup_on_change: true))"#);
         let saved: Saved = eframe::get_value(&m, eframe::APP_KEY).expect("old state parses");
         assert_eq!(saved.tile, Some(150.0));
+        assert!(saved.last_scopes.is_empty());
         let (libs, active) = crate::workspaces::restore(
             &saved.libraries,
             saved.active,
@@ -755,17 +765,23 @@ mod tests {
 
     #[test]
     fn saved_state_keeps_every_open_library() {
+        use crate::logic::Scope;
         let mut m = Memory::default();
         let libs = vec![PathBuf::from("/x/A.library"), PathBuf::from("/x/B.library")];
         let saved = Saved {
             library: Some(libs[1].clone()),
             libraries: libs.clone(),
+            last_scopes: HashMap::from([
+                (libs[0].clone(), Scope::AllTags),
+                (libs[1].clone(), Scope::Folder("Sketches".into())),
+            ]),
             active: Some(1),
             ..Default::default()
         };
         eframe::set_value(&mut m, eframe::APP_KEY, &saved);
         let back: Saved = eframe::get_value(&m, eframe::APP_KEY).unwrap();
         let exists = |p: &Path| p != Path::new("/nowhere");
+        assert_eq!(back.last_scopes, saved.last_scopes);
         assert_eq!(
             crate::workspaces::restore(
                 &back.libraries,
