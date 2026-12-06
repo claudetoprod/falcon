@@ -1,6 +1,6 @@
-//! PDF documents for falcon's viewer, through the operating system's own
-//! PDF engine: PDFKit on macOS. The one third-party PDF library, lopdf (MIT),
-//! only reads a file's structure so that layers can be switched (`ocg`).
+//! PDF documents for Falcon’s viewer through PDFKit on macOS. The viewer
+//! uses lopdf to read the structure needed for layer switching (`ocg`).
+//! Drag previews on Linux and Windows render the first page with Craft PDF.
 //!
 //! [`Document`] opens a file and hands out what a reader needs: page
 //! sizes, pages or parts of them rendered to RGBA pixels at any scale, each page's text,
@@ -21,7 +21,9 @@
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 
 mod geom;
+mod thumbnail;
 mod tree;
+pub use thumbnail::first_page_thumbnail;
 pub use tree::{LayerNode, OrderItem, layer_tree};
 
 #[cfg(target_os = "macos")]
