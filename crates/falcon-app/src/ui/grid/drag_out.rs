@@ -88,8 +88,14 @@ fn native_drag_supported(frame: &eframe::Frame) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) fn observe(frame: &eframe::Frame, ctx: &egui::Context) {
-    linux::observe(frame, ctx);
+pub(crate) struct NativeFileDrop {
+    pub(crate) paths: Vec<PathBuf>,
+    pub(crate) position: Pos2,
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn observe(frame: &eframe::Frame, ctx: &egui::Context) -> Vec<NativeFileDrop> {
+    linux::observe(frame, ctx)
 }
 
 #[cfg(target_os = "linux")]

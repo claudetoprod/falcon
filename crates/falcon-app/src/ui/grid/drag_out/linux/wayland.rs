@@ -1,29 +1,14 @@
 //! Native COPY file drags on the window's existing Wayland connection.
 
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{cell::RefCell, collections::HashSet, path::PathBuf};
 
 use eframe::egui::{self, Context, Pos2};
 use guth_wayland_dnd::{DndEvent, DragIcon, DropAction, FILE_TRANSFER_PATH_LIMIT, FileDnd};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
+use super::NativeFileDrop;
+
 type Completion = Box<dyn Fn(bool) + Send>;
-
-#[derive(Debug)]
-struct NativeFile(PathBuf);
-
-impl egui::DroppedFile for NativeFile {
-    fn path(&self) -> &Path {
-        &self.0
-    }
-
-    fn bytes(&self) -> Result<Vec<u8>, String> {
-        std::fs::read(&self.0).map_err(|e| e.to_string())
-    }
-}
 
 #[derive(Default)]
 enum Driver {
@@ -65,11 +50,11 @@ pub(super) fn supported(frame: &eframe::Frame) -> bool {
     is_wayland(frame) && DRIVER.with_borrow(|d| matches!(d, Driver::Attached(_)))
 }
 
-pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
+pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDrop> {
     if !is_wayland(frame) {
-        return;
+        return Vec::new();
     }
-    let finished = DRIVER.with_borrow_mut(|driver| {
+    let (finished, drops) = DRIVER.with_borrow_mut(|driver| {
         if matches!(driver, Driver::Unattached) {
             // The root frame stays live until eframe calls App::on_exit, which
             // calls shutdown and joins the worker before the display is dropped.
@@ -90,16 +75,15 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                 .unwrap_or(Driver::Unavailable);
         }
         let Driver::Attached(session) = driver else {
-            return None;
+            return (None, Vec::new());
         };
         let size = ctx.viewport_rect().size() * ctx.zoom_factor();
         session.surface_size = (f64::from(size.x), f64::from(size.y));
         session.primary_down = ctx.input(|i| i.pointer.primary_down());
 
         let mut finished = None;
-        let mut dropped = Vec::new();
+        let mut drops = Vec::new();
         let mut own_paths = Vec::new();
-        let mut position = None;
         for event in session.dnd.poll() {
             match event {
                 DndEvent::DragStarted => {
@@ -136,7 +120,7 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                         .or(finished);
                     *driver = Driver::Unavailable;
                     set_position(ctx, None);
-                    return finished;
+                    return (finished, drops);
                 }
                 DndEvent::Hovered { x, y } => {
                     if !session.hovering {
@@ -168,8 +152,10 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     if local {
                         own_paths.extend(paths);
                     } else if action == DropAction::Copy {
-                        dropped.extend(paths);
-                        position = Some(egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()));
+                        drops.push(NativeFileDrop {
+                            paths,
+                            position: egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()),
+                        });
                     }
                 }
                 _ => {}
@@ -187,33 +173,29 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
             // session until the worker reports cancellation or native completion.
             session.dnd.cancel_armed_drag();
         }
-        set_position(ctx, position.or(session.hover));
-        if session.hover.is_some() || !dropped.is_empty() || !own_paths.is_empty() {
+        set_position(ctx, session.hover);
+        if session.hover.is_some() || !drops.is_empty() || !own_paths.is_empty() {
+            let native_paths: HashSet<_> = own_paths
+                .iter()
+                .chain(drops.iter().flat_map(|drop| &drop.paths))
+                .map(PathBuf::as_path)
+                .collect();
             ctx.input_mut(|input| {
                 input
                     .raw
                     .dropped_files
-                    .retain(|file| !own_paths.iter().any(|p| file.path() == p));
+                    .retain(|file| !native_paths.contains(file.path()));
                 if session.hover.is_some() && input.raw.hovered_files.is_empty() {
                     input.raw.hovered_files.push(egui::HoveredFile::default());
                 }
-                for path in dropped {
-                    if !input
-                        .raw
-                        .dropped_files
-                        .iter()
-                        .any(|file| file.path() == path)
-                    {
-                        input.raw.dropped_files.push(Arc::new(NativeFile(path)));
-                    }
-                }
             });
         }
-        finished
+        (finished, drops)
     });
     if let Some(completed) = finished {
         completed(false);
     }
+    drops
 }
 
 fn set_position(ctx: &Context, position: Option<Pos2>) {

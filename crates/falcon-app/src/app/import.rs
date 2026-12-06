@@ -177,6 +177,10 @@ impl App {
     /// top level and loose files are ignored (`onDropSidebar`). A library
     /// among them is opened, wherever it lands.
     pub(crate) fn drop_files(&mut self, paths: Vec<PathBuf>, at: Option<Pos2>) {
+        let paths = self.ai_take_drop(paths, at);
+        if paths.is_empty() {
+            return;
+        }
         let target = drop_pos::target(
             at,
             self.show_sidebar.then_some(self.imports.sidebar).flatten(),

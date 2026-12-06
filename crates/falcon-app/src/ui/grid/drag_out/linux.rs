@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
+use super::NativeFileDrop;
+
 mod wayland;
 mod x11;
 
@@ -36,8 +38,8 @@ pub(super) fn start(
     }
 }
 
-pub(super) fn observe(frame: &eframe::Frame, ctx: &eframe::egui::Context) {
-    wayland::observe(frame, ctx);
+pub(super) fn observe(frame: &eframe::Frame, ctx: &eframe::egui::Context) -> Vec<NativeFileDrop> {
+    wayland::observe(frame, ctx)
 }
 
 pub(super) fn shutdown() {

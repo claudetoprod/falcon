@@ -13,6 +13,8 @@ use crate::icons as ic;
 use crate::locale::tr;
 use crate::logic::{self, Layout};
 use crate::theme as t;
+#[cfg(target_os = "linux")]
+use crate::ui::grid::drag_out::NativeFileDrop;
 use crate::ui::widgets::{galley, icon_button};
 
 pub(crate) mod actions;
@@ -460,7 +462,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         #[cfg(target_os = "linux")]
-        crate::ui::grid::drag_out::observe(frame, &ctx);
+        let native_drops = crate::ui::grid::drag_out::observe(frame, &ctx);
         crate::dialog_owner::remember(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
         // in the Dock and comes back when its icon is clicked. With the
@@ -508,7 +510,12 @@ impl eframe::App for App {
             self.menu_clicks(&ctx);
             #[cfg(not(target_os = "macos"))]
             self.menu_bar.show(ui);
-            self.draw(ui, frame);
+            self.draw(
+                ui,
+                frame,
+                #[cfg(target_os = "linux")]
+                native_drops,
+            );
         }
         crate::window_drag::finish_frame(&ctx);
         self.quit_dialog(&ctx);
@@ -529,7 +536,12 @@ impl eframe::App for App {
 
 impl App {
     /// One frame of the main window.
-    pub(crate) fn draw(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    pub(crate) fn draw(
+        &mut self,
+        ui: &mut Ui,
+        frame: &mut eframe::Frame,
+        #[cfg(target_os = "linux")] native_drops: Vec<NativeFileDrop>,
+    ) {
         let ctx = ui.ctx().clone();
         if ctx.cumulative_frame_nr() == 0 {
             // Come to the front on launch, like any Mac app.
@@ -592,11 +604,11 @@ impl App {
         // Our own items dragged out and back in must not import twice.
         self.native_drag.filter_incoming(&mut dropped);
         if !dropped.is_empty() {
-            let at = crate::drop_pos::at_drop(&ctx);
-            let dropped = self.ai_take_drop(dropped, at);
-            if !dropped.is_empty() {
-                self.drop_files(dropped, at);
-            }
+            self.drop_files(dropped, crate::drop_pos::at_drop(&ctx));
+        }
+        #[cfg(target_os = "linux")]
+        for drop in native_drops {
+            self.drop_files(drop.paths, Some(drop.position));
         }
         self.pdf_keys(&ctx);
         self.notice_history_keys(&ctx);
