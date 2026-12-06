@@ -7,7 +7,9 @@
 //! Coordinates are PDF points (1/72 inch) measured from the top left of the
 //! displayed page after its crop and rotation.
 
+mod thumbnail;
 mod tree;
+pub use thumbnail::first_page_thumbnail;
 pub use tree::{LayerNode, OrderItem, layer_tree};
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]

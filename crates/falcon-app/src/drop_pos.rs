@@ -65,7 +65,12 @@ mod platform {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+mod platform {
+    pub(crate) use crate::ui::grid::drag_out::drop_position as mouse_in_window;
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 mod platform {
     use eframe::egui::{Context, Pos2};
 

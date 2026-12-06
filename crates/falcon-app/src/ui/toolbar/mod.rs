@@ -3,8 +3,8 @@
 pub(crate) mod layout_panel;
 
 use eframe::egui::{
-    self, Align2, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextEdit,
-    Ui, Vec2, vec2,
+    self, Align2, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui,
+    Vec2, vec2,
 };
 use falcon_library::Library;
 use falcon_library::model::FolderOrder;
@@ -18,7 +18,7 @@ use crate::shortcuts::Command;
 use crate::theme::{self as t, font};
 use crate::ui::grid::GRID_PAD_X;
 use crate::ui::sidebar::smart_name;
-use crate::ui::widgets::{galley, icon, icon_button, window_drag};
+use crate::ui::widgets::{galley, icon, icon_button, window_drag, zoom_slider};
 /// Whether the toolbar title adds "Search results (N)": while a search or
 /// a filter narrows the view, except on the All Tags page (whose search
 /// filters tags, not items), as in Eagle.
@@ -197,7 +197,7 @@ impl App {
         // Zoom slider between the title and the icons.
         let zx = (bar.left() + 237.0).max(title_end + 30.0);
         if zx + 130.0 < icons_left {
-            self.zoom_slider(ui, Pos2::new(zx, cy));
+            grid_zoom_slider(ui, Pos2::new(zx, cy), &mut self.tile);
         }
         ui.painter().hline(
             bar.x_range(),
@@ -482,41 +482,6 @@ impl App {
         }
     }
 
-    pub(crate) fn zoom_slider(&mut self, ui: &mut Ui, left_center: Pos2) {
-        let cy = left_center.y;
-        let x0 = left_center.x;
-        if icon_button(ui, Pos2::new(x0, cy), ic::MINUS, 13.0, true, "").clicked() {
-            self.tile = (self.tile - 20.0).max(TILE_MIN);
-        }
-        let track = Rect::from_min_max(
-            Pos2::new(x0 + 16.0, cy - 8.0),
-            Pos2::new(x0 + 104.0, cy + 8.0),
-        );
-        if icon_button(ui, Pos2::new(x0 + 120.0, cy), ic::PLUS, 13.0, true, "").clicked() {
-            self.tile = (self.tile + 20.0).min(TILE_MAX);
-        }
-        let resp = ui.interact(track, ui.scope_id().with("zoom"), Sense::click_and_drag());
-        if let Some(pos) = resp.interact_pointer_pos()
-            && (resp.dragged() || resp.clicked())
-        {
-            let f = ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0);
-            self.tile = TILE_MIN + f * (TILE_MAX - TILE_MIN);
-        }
-        let f = (self.tile - TILE_MIN) / (TILE_MAX - TILE_MIN);
-        let p = ui.painter();
-        let y = track.center().y;
-        p.line_segment(
-            [Pos2::new(track.left(), y), Pos2::new(track.right(), y)],
-            Stroke::new(2.0, t::p().divider),
-        );
-        let kx = track.left() + f * track.width();
-        p.line_segment(
-            [Pos2::new(track.left(), y), Pos2::new(kx, y)],
-            Stroke::new(2.0, t::p().text_muted),
-        );
-        p.circle_filled(Pos2::new(kx, y), 7.0, Color32::WHITE);
-    }
-
     /// The import progress bar; clears itself a moment after finishing.
     pub(crate) fn progress_bar(&mut self, ui: &mut Ui, rect: Rect) -> bool {
         let snapshot = {
@@ -615,9 +580,37 @@ impl App {
     }
 }
 
+fn grid_zoom_slider(ui: &mut Ui, center: Pos2, tile: &mut f32) {
+    let minus = icon_button(ui, center, ic::MINUS, 13.0, true, "");
+    if minus.clicked() {
+        *tile = (*tile - 20.0).max(TILE_MIN);
+    }
+    let plus = icon_button(ui, center + vec2(120.0, 0.0), ic::PLUS, 13.0, true, "");
+    if plus.clicked() {
+        *tile = (*tile + 20.0).min(TILE_MAX);
+    }
+    let hit = Rect::from_min_max(
+        Pos2::new(minus.rect.right() + 1.0, center.y - 8.0),
+        Pos2::new(plus.rect.left() - 1.0, center.y + 8.0),
+    );
+    let span = TILE_MAX - TILE_MIN;
+    if let Some(fraction) = zoom_slider(ui, hit, "zoom", (*tile - TILE_MIN) / span, 7.0) {
+        *tile = TILE_MIN + fraction * span;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grid_zoom_slider_and_empty_toolbar_accept_distinct_drags() {
+        for (limit, side) in [(TILE_MIN, -1.0), (TILE_MAX, 1.0)] {
+            crate::ui::widgets::test_zoom_bar(limit, side, |ui, y, tile| {
+                grid_zoom_slider(ui, Pos2::new(100.0, y), tile);
+            });
+        }
+    }
 
     #[test]
     fn results_show_while_a_search_or_filter_narrows_the_view() {

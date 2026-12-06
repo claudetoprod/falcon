@@ -32,7 +32,7 @@ Falcon builds and runs on 64-bit Windows, on Intel and AMD, from the same branch
 
 Video plays through the bundled FFmpeg. Windows uses the shared PDF reader, and its desktop checks remain open. [Video playback](video.md) · [PDF Viewer](#pdf-viewer)
 
-Windows has the same gaps as Linux: screen capture, the tray icon, global hotkeys, the share sheet, system notifications, Touch ID, the login item, transparency effects, iCloud handling, QuickLook's thumbnails, live web views and page screenshots, dragging items out of the window, opening files from the file manager and registering `eagle://` links. Open With shows the system's Open With window, and revealing several files shows only the first file in each folder.
+Windows has the same gaps as Linux: screen capture, the tray icon, global hotkeys, the share sheet, system notifications, Touch ID, the login item, transparency effects, iCloud handling, QuickLook's thumbnails, live web views and page screenshots, opening files from the file manager and registering `eagle://` links. Open With shows the system's Open With window, and revealing several files shows only the first file in each folder.
 
 Cloud AI providers can't be used: falcon-ai keeps API keys only in the macOS Keychain and has no key store elsewhere, so a key can't be saved. Local providers such as Ollama and LM Studio take no key and aren't affected.
 
@@ -61,6 +61,8 @@ Cloud AI providers can't be used: falcon-ai keeps API keys only in the macOS Key
 | Smart folders | Create and edit them with every condition (each matched by any or all of its rules, and inverted or not) and every rule property, inside another smart folder, with an icon and colour. Rules falcon can't edit are kept. **Refresh** in a smart folder's menu (not a group's) is a falcon addition; Eagle has no such entry. It writes anything pending, reads the library again from disk, so changes made by another program show up, and says "{name} now has {n} items". The view and selection stay as they are |
 | Trash | Restore, Delete Permanently and Empty Trash, all with confirmation. The Trash entry's menu also has Restore All Items, which asks first, as Eagle does; unlike Eagle, ⌘Z undoes it. Empty Trash runs behind a progress modal (title, bar, "3 of 10" and the item being deleted) with a Cancel button; items already deleted stay deleted and the rest stay in the Trash, and the undo history is cleared as for any permanent delete. While a progress modal is open the Dock icon shows the same progress as a bar along its bottom edge. Moving items to the Trash inside a folder (Delete, the menus, the inspector) when some of them are in other folders too asks, as Eagle does, whether to only take them out of this folder (items in no other folder still go to the Trash) or to trash them all; the choice is remembered until falcon quits. Dragging onto the Trash doesn't ask |
 | HTTP API | Runs while the app is open, from port 41596 up |
+
+Drag the zoom slider thumb or track to change the grid thumbnail size or the image viewer zoom. Drag an empty part of the toolbar to move the window. Double-click the empty area to maximize or restore the window. Click the viewer percentage button to open the zoom menu.
 
 The Rename dialog for several items is Eagle's: a name template (default `Untitled - %N`, then the last one used) with counters `%N`…`%NNNN`, dates `%D`, `%M` (file modified) and `%B` (created) in five forms, `%T` tags and `%F` folder names (each sorted and joined with `-`) and `*` the original name, counting from Start at; or a find and replace (plain text or `/pattern/flags`). A case change applies to either, a preview lists every new name, and ten or more items ask first. As in Eagle, templated names lose `/`, `%` and emoji, and an emptied name keeps the original; the library then makes the name safe for a file and renames the original and its thumbnail.
 
@@ -760,6 +762,14 @@ Dragging over empty grid space draws a rubber band, in every layout, as Eagle's 
 
 When the selected items leave the grid (moved to the Trash, restored or deleted from the Trash, removed from the open folder, or dragged onto another folder, which moves them out), the item after them is selected, or the one before at the end of the grid, as Eagle does. Items dragged into a subfolder the view shows (with Show Subfolder Content on) stay selected.
 
+## Grid Drag Preview
+
+Drag an item to show its thumbnail under the pointer. Inside the window, a drag with two or more items shows a stack and the item count. Falcon shows a file icon if a preview is unavailable. Falcon can make a preview from a local original in a supported format.
+
+Hold the primary mouse button and move past the window edge to start a file drag. Drop the files in a file manager or another app that accepts files. Falcon offers copies of the originals on macOS, Windows, X11, and Wayland. If a PDF has no thumbnail, Falcon uses its first page when the preview is ready.
+
+On Wayland, release the button over an area that does not accept drops to cancel the drag.
+
 ## Hover preview
 
 Hovering a card shows a faint zoom button in the bottom-right corner of its image (in the List layout, over the whole thumbnail). Resting on the button for 200 ms floats an enlarged copy of the image over the window, which dims behind it. Holding Z shows it at once for whichever card is under the pointer. The code is in `crates/falcon-app/src/hover.rs`.
@@ -1291,7 +1301,7 @@ Where originals are read:
 | HTTP API | Server thread | `/api/item/thumbnail` returns a path and reads nothing. The add-from-path routes import while holding the library lock, so adding a dataless file through the API still holds the window until it has downloaded (not yet handled) |
 | Refresh Thumbnail of several items | Background thread | Items still in iCloud are skipped as below; a progress modal shows the count, with Cancel between items |
 | Rotate, flip, crop, Refresh Thumbnail (one item), Refresh Palette | UI | Items still in iCloud are skipped, their download starts, and the status line says to try again |
-| Drag out | UI | The drag image falls back to a plain square instead of reading a dataless thumbnail; the files are passed by path |
+| Drag out | Image loader | Falcon uses a file icon for a dataless image. The file drag supplies paths to the drop target. |
 | ⌘C, Open in Default App, Open With, Show in Finder | UI | Paths only, never read |
 | Export to Computer, Export as .eaglepack, Import Eagle Package, Empty Trash | Background thread | The copy waits in its own thread |
 | Copy ▸ Base64, Copy ▸ Thumbnail (one item) | UI | Refused with a message while the file is in iCloud |

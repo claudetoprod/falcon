@@ -19,6 +19,8 @@ pub enum Tier {
     Grid,
     Preview,
     Full,
+    /// A small stand-in when the grid does not have a usable thumbnail.
+    Drag,
     /// A grid card larger than the grid tier's render, decoded from the
     /// original when the layout panel's Thumbnail option is Quality.
     Card,
@@ -33,6 +35,7 @@ impl Tier {
             Tier::Grid => 512,
             Tier::Preview => 1024,
             Tier::Full => crate::logic::FULL_TIER_SIDE,
+            Tier::Drag => 112,
             Tier::Card => crate::logic::CARD_TIER_SIDE,
             Tier::Original => u32::MAX,
         }
@@ -43,11 +46,49 @@ impl Tier {
             Tier::Grid => 900,
             Tier::Preview => 24,
             Tier::Full => 4,
+            Tier::Drag => 12,
             // At most 16 × 1600 × 1600 × 4 bytes, about 160 MB.
             Tier::Card => 16,
             Tier::Original => 1,
         }
     }
+}
+
+/// Prepare the dragged item's thumbnail or a small render of its original.
+pub fn drag_job(item: &Item, root: &std::path::Path, use_thumbnail: bool) -> Option<Job> {
+    let thumbnail = use_thumbnail
+        .then(|| item.thumbnail_path(root))
+        .flatten()
+        .filter(|path| !crate::icloud::is_dataless(path));
+    let original = thumbnail.is_none();
+    let path = thumbnail.unwrap_or_else(|| item.original_path(root));
+    if original && crate::icloud::is_dataless(&path) {
+        return None;
+    }
+    let ext = item.ext.to_ascii_lowercase();
+    // Keep HDR originals on the normal image viewer's decode path.
+    if original && falcon_library::hdr::is_hdr(&ext) {
+        return None;
+    }
+    let raw = original && falcon_library::exif::is_raw(&ext);
+    Some(Job {
+        // Share thumbnail results and failures with the grid. A corrupt
+        // thumbnail must leave the original eligible for a Drag decode.
+        key: (
+            item.id.clone(),
+            if original { Tier::Drag } else { Tier::Grid },
+        ),
+        path,
+        svg: original && ext == "svg",
+        // A placeholder is enough when the lightweight decoders find no image.
+        quicklook: false,
+        tile: 0,
+        region: None,
+        raw,
+        page: 0,
+        hdr: false,
+        deferred: false,
+    })
 }
 
 pub type Key = (String, Tier);
@@ -455,13 +496,19 @@ fn work(shared: &Shared, tx: &std::sync::mpsc::Sender<Decoded>, ctx: &Context, q
             turn: quicklook.then_some((&shared.quicklook, &*cancel)),
             deferred: Default::default(),
         };
-        let mut image = decode(
-            &job,
-            f32::from_bits(exposure),
-            &shared.linear,
-            &shared.rendered,
-            &lane,
-        );
+        // A queued drag job may lose its local file before the worker starts.
+        let dataless = job.key.1 == Tier::Drag && crate::icloud::is_dataless(&job.path);
+        let mut image = (!dataless)
+            .then(|| {
+                decode(
+                    &job,
+                    f32::from_bits(exposure),
+                    &shared.linear,
+                    &shared.rendered,
+                    &lane,
+                )
+            })
+            .flatten();
         if quicklook {
             *shared.running.lock().unwrap() = None;
         } else if job.region.is_some() {
@@ -489,10 +536,20 @@ fn work(shared: &Shared, tx: &std::sync::mpsc::Sender<Decoded>, ctx: &Context, q
         if gray && let Some(p) = &mut image {
             desaturate(p);
         }
+        let drag_preview = match &image {
+            Some(Pixels::Whole(img))
+                if matches!(job.key.1, Tier::Grid | Tier::Drag) && !img.size.contains(&0) =>
+            {
+                Some(drag_pixels(img))
+            }
+            _ => None,
+        };
         if tx
             .send(Decoded {
                 key: job.key,
                 image,
+                drag_preview,
+                dataless,
                 region: job.region.is_some(),
                 gray,
                 exposure: job.hdr.then_some(exposure),
@@ -516,9 +573,23 @@ enum Pixels {
     Patch(Region, ColorImage),
 }
 
+fn drag_pixels(image: &ColorImage) -> image::RgbaImage {
+    let [w, h] = image.size;
+    let max = Tier::Drag.max_side() as usize;
+    let scale = w.max(h).max(max);
+    let (pw, ph) = ((w * max / scale).max(1), (h * max / scale).max(1));
+    image::RgbaImage::from_fn(pw as u32, ph as u32, |x, y| {
+        let x = x as usize * w / pw;
+        let y = y as usize * h / ph;
+        image::Rgba(image[(x, y)].to_srgba_unmultiplied())
+    })
+}
+
 struct Decoded {
     key: Key,
     image: Option<Pixels>,
+    drag_preview: Option<image::RgbaImage>,
+    dataless: bool,
     /// From a region job, which shares its key with the full tier.
     region: bool,
     /// Decoded desaturated (grayscale preview).
@@ -586,6 +657,8 @@ pub struct Loader {
     shared: Arc<Shared>,
     rx: std::sync::mpsc::Receiver<Decoded>,
     caches: HashMap<Tier, LruCache<String, TextureHandle>>,
+    /// Small CPU copies for native file drags. The texture cache is GPU only.
+    drag_previews: LruCache<String, image::RgbaImage>,
     /// Grid dimensions survive texture eviction so item geometry stays stable.
     grid_sizes: HashMap<String, [f32; 2]>,
     pending: HashSet<Key>,
@@ -646,14 +719,22 @@ impl Loader {
             let (shared, tx, ctx) = (shared.clone(), tx.clone(), ctx.clone());
             std::thread::spawn(move || work(&shared, &tx, &ctx, i == workers));
         }
-        let caches = [Tier::Grid, Tier::Preview, Tier::Full, Tier::Card]
-            .into_iter()
-            .map(|t| (t, LruCache::new(NonZeroUsize::new(t.capacity()).unwrap())))
-            .collect();
+        let caches = [
+            Tier::Grid,
+            Tier::Preview,
+            Tier::Full,
+            Tier::Card,
+            Tier::Drag,
+        ]
+        .into_iter()
+        .map(|t| (t, LruCache::new(NonZeroUsize::new(t.capacity()).unwrap())))
+        .collect();
         Loader {
             shared,
             rx,
             caches,
+            // At most 128 × 112 × 112 × 4 bytes, about 6 MiB.
+            drag_previews: LruCache::new(NonZeroUsize::new(128).unwrap()),
             grid_sizes: HashMap::new(),
             pending: HashSet::new(),
             failed: HashSet::new(),
@@ -713,8 +794,11 @@ impl Loader {
                 continue;
             }
             // A decode started before `forget` would bring back the old pixels.
-            if !self.pending.remove(&d.key) {
+            if !self.pending.remove(&d.key) || d.dataless {
                 continue;
+            }
+            if let Some(pixels) = d.drag_preview {
+                self.drag_previews.put(d.key.0.clone(), pixels);
             }
             match d.image {
                 Some(Pixels::Whole(img)) => {
@@ -834,6 +918,7 @@ impl Loader {
             return;
         }
         self.gray = on;
+        self.drag_previews.clear();
         self.shared
             .gray
             .store(on, std::sync::atomic::Ordering::Relaxed);
@@ -952,6 +1037,34 @@ impl Loader {
         self.caches.get_mut(&tier).unwrap().get(id)
     }
 
+    pub fn drag_preview(&mut self, id: &str) -> Option<&image::RgbaImage> {
+        self.drag_previews.get(id)
+    }
+
+    pub fn drag_texture(&mut self, ctx: &Context, id: &str) -> Option<TextureHandle> {
+        for tier in [
+            Tier::Grid,
+            Tier::Drag,
+            Tier::Preview,
+            Tier::Card,
+            Tier::Full,
+        ] {
+            if let Some(texture) = self.get(id, tier) {
+                return Some(texture.clone());
+            }
+        }
+        // The small CPU picture can outlast the GPU texture.
+        let pixels = self.drag_preview(id)?;
+        let size = [pixels.width() as usize, pixels.height() as usize];
+        let image = ColorImage::from_rgba_unmultiplied(size, pixels.as_raw());
+        let texture = ctx.load_texture(format!("{id}-Drag"), image, TextureOptions::LINEAR);
+        self.caches
+            .get_mut(&Tier::Drag)
+            .unwrap()
+            .put(id.to_string(), texture.clone());
+        Some(texture)
+    }
+
     /// Reads cached dimensions without changing the texture's LRU position.
     pub fn peek_size(&self, id: &str, tier: Tier) -> Option<[f32; 2]> {
         if tier == Tier::Grid {
@@ -1011,6 +1124,10 @@ impl Loader {
                             .as_ref()
                             .is_some_and(|s| s.original.id == j.key.0)
                 }
+                Tier::Drag => {
+                    self.drag_previews.contains(&j.key.0)
+                        && self.caches[&Tier::Drag].contains(&j.key.0)
+                }
                 tier => self.caches[&tier].peek(&j.key.0).is_some(),
             } && !self.stale.contains(&j.key);
             if self.failed.contains(&j.key) || self.pending.contains(&j.key) || have {
@@ -1040,6 +1157,7 @@ impl Loader {
         self.forgets += 1;
         self.forgotten.insert(id.to_string(), self.forgets);
         self.grid_sizes.remove(id);
+        self.drag_previews.pop(id);
         self.stale.retain(|k| k.0 != id);
         for (tier, c) in &mut self.caches {
             c.pop(id);
@@ -1127,6 +1245,7 @@ fn decode(
     rendered: &Rendered,
     lane: &Lane,
 ) -> Option<Pixels> {
+    let drag = job.key.1 == Tier::Drag;
     if let Some(region) = job.region
         && job.quicklook
     {
@@ -1176,7 +1295,14 @@ fn decode(
             rgba.as_raw(),
         )));
     }
-    let img = if job.hdr {
+    let img = if drag && (path_ext(&job.path) == "pdf" || pdf_compatible_ai(&job.path)) {
+        let page = falcon_pdf::first_page_thumbnail(&job.path, max as usize).ok()?;
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(
+            page.width.try_into().ok()?,
+            page.height.try_into().ok()?,
+            page.rgba,
+        )?)
+    } else if job.hdr {
         tone_mapped(job, max, exposure, linear)?
     } else if job.raw {
         match raw_preview(&job.path) {
@@ -1184,8 +1310,11 @@ fn decode(
             None if job.quicklook => lane.quicklook(&job.path, max)?,
             None => return None,
         }
-    } else if job.quicklook || has_embedded_preview(&path_ext(&job.path)) {
-        native_or_quicklook(&job.path, max, job.quicklook, lane)?
+    } else if job.quicklook
+        || has_embedded_preview(&path_ext(&job.path))
+        || (drag && imageio(&job.path))
+    {
+        native_or_quicklook(&job.path, max, job.quicklook, drag, lane)?
     } else if job.svg {
         let data = std::fs::read(&job.path).ok()?;
         thumbnail::render_svg(&data, Some(max)).ok()?
@@ -1410,12 +1539,20 @@ fn native_or_quicklook(
     path: &std::path::Path,
     max: u32,
     quicklook: bool,
+    bounded: bool,
     lane: &Lane,
 ) -> Option<image::DynamicImage> {
-    if imageio(path)
-        && let Ok(img) = falcon_library::imageio::decode(path)
-    {
-        return Some(img);
+    if imageio(path) {
+        let decoded = if bounded {
+            falcon_library::imageio::decode_within(path, max)
+                .ok()
+                .map(image::DynamicImage::ImageRgba8)
+        } else {
+            falcon_library::imageio::decode(path).ok()
+        };
+        if decoded.is_some() {
+            return decoded;
+        }
     }
     let ext = path_ext(path);
     let first = falcon_library::import::embedded_first(&ext);
@@ -1609,6 +1746,136 @@ mod tests {
             std::fs::write(item.info_dir(root).join("x_thumbnail.png"), b"x").unwrap();
         }
         item
+    }
+
+    #[test]
+    fn the_drag_worker_prepares_small_pictures_without_a_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        for ext in ["svg", "psd", "pdf"] {
+            if ext == "pdf"
+                && !cfg!(any(
+                    target_os = "macos",
+                    target_os = "linux",
+                    target_os = "windows"
+                ))
+            {
+                continue;
+            }
+            let root = dir.path().join(ext);
+            let item = special_item(&root, ext, false);
+            let original = item.original_path(&root);
+            match ext {
+                "svg" => std::fs::write(
+                    &original,
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160"><rect width="320" height="160" fill="red"/></svg>"#,
+                ).unwrap(),
+                "psd" => {
+                    write_psd(original.parent().unwrap(), "x.psd", 320, 160);
+                }
+                "pdf" => write_ai(&original, "/MediaBox [0 0 320 160]", "1 0 0 rg 0 0 320 160 re f"),
+                _ => unreachable!(),
+            }
+            let mut loader = Loader::with_workers(&ctx, 1);
+            let job = drag_job(&item, &root, false).unwrap();
+            assert!(!job.quicklook);
+            loader.want(vec![job]);
+            until(ext, || {
+                loader.poll(&ctx);
+                loader.drag_preview(&item.id).is_some()
+            });
+            let preview = loader.drag_preview(&item.id).unwrap();
+            let (w, h) = preview.dimensions();
+            assert_eq!(w, Tier::Drag.max_side(), "{ext}");
+            assert!(h.abs_diff(w / 2) <= 1, "{ext}: {w} x {h}");
+            let [r, g, b, a] = preview.get_pixel(w / 2, h / 2).0;
+            assert_eq!(a, 255, "{ext}");
+            if ext == "pdf" {
+                assert!(r > 240 && g < 20 && b < 20, "PDF pixel: {r}, {g}, {b}");
+            }
+            loader.caches.get_mut(&Tier::Drag).unwrap().pop(&item.id);
+            assert_eq!(
+                loader.drag_texture(&ctx, &item.id).unwrap().size(),
+                [w as usize, h as usize]
+            );
+            loader.forget(&item.id);
+            assert!(loader.drag_preview(&item.id).is_none());
+        }
+    }
+
+    #[test]
+    fn a_drag_job_retries_when_its_file_becomes_local() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = special_item(dir.path(), "svg", false);
+        let original = item.original_path(dir.path());
+        let placeholder = crate::icloud::placeholder(&original).unwrap();
+        let job = drag_job(&item, dir.path(), false).unwrap();
+        std::fs::write(&placeholder, []).unwrap();
+        assert!(drag_job(&item, dir.path(), false).is_none());
+
+        let ctx = Context::default();
+        let mut loader = Loader::with_workers(&ctx, 1);
+        // The file also can be evicted after creating a job.
+        let key = job.key.clone();
+        loader.want(vec![job]);
+        until("the worker defers the dataless file", || {
+            loader.poll(&ctx);
+            !loader.pending.contains(&key)
+        });
+        assert!(!loader.has_failed(&item.id, Tier::Drag));
+
+        std::fs::remove_file(placeholder).unwrap();
+        std::fs::write(original, r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"#).unwrap();
+        loader.want(vec![drag_job(&item, dir.path(), false).unwrap()]);
+        until("the local picture is cached", || {
+            loader.poll(&ctx);
+            loader.drag_preview(&item.id).is_some()
+        });
+    }
+
+    #[test]
+    fn a_drag_can_use_the_original_after_the_thumbnail_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = special_item(dir.path(), "svg", true);
+        std::fs::write(item.original_path(dir.path()), r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>"#).unwrap();
+        let ctx = Context::default();
+        let mut loader = Loader::with_workers(&ctx, 1);
+
+        loader.want(vec![drag_job(&item, dir.path(), true).unwrap()]);
+        until("the invalid thumbnail fails", || {
+            loader.poll(&ctx);
+            loader.has_failed(&item.id, Tier::Grid)
+        });
+        assert!(!loader.has_failed(&item.id, Tier::Drag));
+        loader.want(vec![drag_job(&item, dir.path(), false).unwrap()]);
+        until("the original picture is cached", || {
+            loader.poll(&ctx);
+            loader.drag_preview(&item.id).is_some()
+        });
+        assert_eq!(
+            loader.drag_preview(&item.id).unwrap().get_pixel(8, 8).0,
+            [255, 0, 0, 255]
+        );
+
+        loader.set_grayscale(true);
+        assert!(loader.drag_preview(&item.id).is_none());
+        loader.want(vec![drag_job(&item, dir.path(), false).unwrap()]);
+        until("the grayscale original picture is cached", || {
+            loader.poll(&ctx);
+            loader.drag_preview(&item.id).is_some()
+        });
+        let [r, g, b, a] = loader.drag_preview(&item.id).unwrap().get_pixel(8, 8).0;
+        assert_eq!((r, g, a), (b, b, 255));
+        loader.set_grayscale(true);
+        assert!(loader.drag_preview(&item.id).is_some());
+    }
+
+    #[test]
+    fn a_drag_uses_an_hdr_thumbnail_without_decoding_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = special_item(dir.path(), "hdr", true);
+        assert!(drag_job(&item, dir.path(), false).is_none());
+        assert_eq!(drag_job(&item, dir.path(), true).unwrap().key.1, Tier::Grid);
     }
 
     #[test]

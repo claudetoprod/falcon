@@ -751,7 +751,7 @@ impl App {
                         if kind == "folder" {
                             drop_highlight(ui, &resp, 0, true);
                             if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-                                self.drop_items_on_folder(ui, lib, &d.0, id);
+                                self.drop_items_on_folder(ui, lib, &d.ids, id);
                             }
                             if let Some(ids) = crate::ui::plugin_drag::take_drop(
                                 ui.ctx(),
@@ -990,7 +990,7 @@ impl App {
                 });
                 drop_highlight(ui, &resp, 0, false);
                 if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-                    self.ws.actions.push(Action::Trash(d.0.clone(), true));
+                    self.ws.actions.push(Action::Trash(d.ids.clone(), true));
                 }
             }
             if resp.clicked() {
@@ -1098,7 +1098,7 @@ impl App {
         }
         drop_highlight(ui, &resp, depth, true);
         if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-            self.drop_items_on_folder(ui, lib, &d.0, &f.id);
+            self.drop_items_on_folder(ui, lib, &d.ids, &f.id);
         }
         if let Some(ids) = crate::ui::plugin_drag::take_drop(
             ui.ctx(),

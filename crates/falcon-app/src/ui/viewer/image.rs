@@ -20,7 +20,7 @@ use crate::locale::{tr, trf};
 use crate::logic;
 use crate::theme::{self as t, mono};
 use crate::ui::viewer::audio;
-use crate::ui::widgets::ext_placeholder;
+use crate::ui::widgets::{ext_placeholder, zoom_slider};
 
 /// The visible part of a zoomed-in SVG or QuickLook format, its render size
 /// (see `loader::Region`) and since when it has held still.
@@ -421,13 +421,12 @@ impl App {
                 logic::ViewZoom::Fit
             });
         }
-        x -= 25.0;
-        let track = Rect::from_min_max(Pos2::new(x - 110.0, cy - 9.0), Pos2::new(x, cy + 9.0));
-        if let Some(v) = zoom_slider(ui, track, logic::zoom_slider_pos(scale)) {
-            picked = Some(logic::slider_zoom_snapped(v));
+        let (hit, slider_zoom) = image_zoom_slider(ui, label.rect.left(), cy, scale);
+        if let Some(new) = slider_zoom {
+            picked = Some(new);
         }
         // The GIF frame player's toggle sits left of the slider.
-        x = track.left() - 20.0;
+        x = hit.left() - 20.0;
         // Sizes from the menu and slider zoom about the view's centre.
         if let Some(new) = picked {
             self.ws.view.pan *= new / scale;
@@ -690,33 +689,16 @@ pub(crate) fn paint_trail(painter: &egui::Painter, g: &Gesture) {
     }
 }
 
-/// The viewer's zoom slider over `track` at position `pos` (see
-/// `logic::SLIDER_RANGE`); returns the position dragged or clicked to.
-fn zoom_slider(ui: &mut Ui, track: Rect, pos: f32) -> Option<f32> {
+fn image_zoom_slider(ui: &mut Ui, label_left: f32, cy: f32, scale: f32) -> (Rect, Option<f32>) {
+    let hit = Rect::from_min_max(
+        Pos2::new(label_left - 110.0, cy - 9.0),
+        Pos2::new(label_left - 1.0, cy + 9.0),
+    );
     let (lo, hi) = logic::SLIDER_RANGE;
-    let resp = ui.interact(
-        track,
-        ui.scope_id().with("viewer-zoom-slider"),
-        Sense::click_and_drag(),
-    );
-    let picked = resp
-        .interact_pointer_pos()
-        .filter(|_| resp.dragged() || resp.clicked())
-        .map(|p| lo + ((p.x - track.left()) / track.width()).clamp(0.0, 1.0) * (hi - lo));
-    let f = ((picked.unwrap_or(pos) - lo) / (hi - lo)).clamp(0.0, 1.0);
-    let p = ui.painter();
-    let y = track.center().y;
-    p.line_segment(
-        [Pos2::new(track.left(), y), Pos2::new(track.right(), y)],
-        egui::Stroke::new(2.0, t::p().divider),
-    );
-    let kx = track.left() + f * track.width();
-    p.line_segment(
-        [Pos2::new(track.left(), y), Pos2::new(kx, y)],
-        egui::Stroke::new(2.0, t::p().text_muted),
-    );
-    p.circle_filled(Pos2::new(kx, y), 6.0, Color32::WHITE);
-    picked
+    let fraction = (logic::zoom_slider_pos(scale) - lo) / (hi - lo);
+    let zoom = zoom_slider(ui, hit, "viewer-zoom-slider", fraction, 6.0)
+        .map(|fraction| logic::slider_zoom_snapped(lo + fraction * (hi - lo)));
+    (hit, zoom)
 }
 
 /// Draws texture `tex` over `r` turned and mirrored by `tf`.
@@ -953,5 +935,21 @@ fn paint_except(painter: &egui::Painter, tex: egui::TextureId, r: Rect, hole: Re
             Rect::from_min_max(uv(band.min), uv(band.max)),
             Color32::WHITE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_zoom_slider_and_empty_toolbar_accept_distinct_drags() {
+        for (zoom, side) in [(logic::ZOOM_MIN, -1.0), (logic::ZOOM_MAX, 1.0)] {
+            crate::ui::widgets::test_zoom_bar(zoom, side, |ui, y, zoom| {
+                if let (_, Some(picked)) = image_zoom_slider(ui, 305.0, y, *zoom) {
+                    *zoom = picked;
+                }
+            });
+        }
     }
 }

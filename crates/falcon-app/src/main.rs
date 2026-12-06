@@ -88,6 +88,7 @@ mod watch;
 mod web_archive;
 mod web_gray;
 mod webview;
+mod window_drag;
 mod workspaces;
 
 use std::path::PathBuf;

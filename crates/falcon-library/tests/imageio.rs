@@ -35,6 +35,9 @@ fn heic_decodes_upright_at_full_size() {
     let top = img.get_pixel(16, 0).0[0];
     let bottom = img.get_pixel(16, 63).0[0];
     assert!(top < 60 && bottom > 195, "top {top}, bottom {bottom}");
+    let thumb = imageio::decode_within(&path, 24).unwrap();
+    assert_eq!(thumb.dimensions(), (12, 24));
+    assert!(thumb.get_pixel(6, 0).0[0] < thumb.get_pixel(6, 23).0[0]);
     // A still is not an animation.
     assert!(imageio::Animation::open(&path).unwrap().is_none());
 }

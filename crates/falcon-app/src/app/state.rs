@@ -144,7 +144,10 @@ pub(crate) struct Marquee {
 
 /// Ids being dragged from the grid.
 #[derive(Clone)]
-pub(crate) struct DragItems(pub(crate) Vec<String>);
+pub(crate) struct DragItems {
+    pub(crate) ids: Vec<String>,
+    pub(crate) grabbed: String,
+}
 
 /// Folders being dragged in the sidebar: the row the drag began on, and what
 /// moves with it (see [`crate::logic::TreeSel::dragged`]).

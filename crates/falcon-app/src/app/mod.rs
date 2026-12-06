@@ -75,8 +75,9 @@ pub struct App {
     /// Eagle's in-app tag clipboard (Copy Tags), shared by the open
     /// libraries; the text also goes to the system clipboard.
     pub(crate) copied_tags: Option<Vec<String>>,
-    /// Set while a drag out of the window is in progress.
-    pub(crate) native_drag: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) native_drag: crate::ui::grid::drag_out::NativeDrag,
+    #[cfg(target_os = "macos")]
+    _window_drag_monitor: Option<crate::window_drag::Monitor>,
     /// Background downloads of iCloud originals (`icloud.rs`).
     pub(crate) fetches: crate::icloud::Fetches,
     /// Open With lists by extension (`open_with.rs`).
@@ -257,7 +258,9 @@ impl App {
             focus_folder_filter: false,
             quick: Default::default(),
             copied_tags: None,
-            native_drag: Arc::default(),
+            native_drag: Default::default(),
+            #[cfg(target_os = "macos")]
+            _window_drag_monitor: crate::window_drag::Monitor::install(cc),
             imports: Default::default(),
             link_import: Default::default(),
             page_shots: Default::default(),
@@ -446,6 +449,8 @@ impl eframe::App for App {
 
     fn on_exit(&mut self) {
         self.plugins.close_gracefully();
+        #[cfg(target_os = "linux")]
+        crate::ui::grid::drag_out::shutdown();
         // Unpacked web archives don't outlive falcon.
         crate::web_archive::remove_own();
     }
@@ -460,6 +465,8 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_os = "linux")]
+        crate::ui::grid::drag_out::observe(frame, &ctx);
         crate::dialog_owner::remember(frame);
         self.plugins.detect_inline_support(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
@@ -511,6 +518,7 @@ impl eframe::App for App {
             self.menu_bar.show(ui);
             self.draw(ui, frame);
         }
+        crate::window_drag::finish_frame(&ctx);
         self.quit_dialog(&ctx);
         if !ctx.input(|i| i.viewport().close_requested()) {
             self.plugins_tick(frame);
@@ -587,7 +595,7 @@ impl App {
 
         self.run_backups();
         self.apply_outside_changes();
-        let dropped: Vec<PathBuf> = ctx.input(|i| {
+        let mut dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
                 .dropped_files
                 .iter()
@@ -595,8 +603,8 @@ impl App {
                 .collect()
         });
         // Our own items dragged out and back in must not import twice.
-        let dragging_out = self.native_drag.load(std::sync::atomic::Ordering::Relaxed);
-        if !dropped.is_empty() && !dragging_out {
+        self.native_drag.filter_incoming(&mut dropped);
+        if !dropped.is_empty() {
             let at = crate::drop_pos::at_drop(&ctx);
             let dropped = self.ai_take_drop(dropped, at);
             if !dropped.is_empty() {
@@ -807,7 +815,6 @@ impl App {
                 .then_some(self.ws.view.file.as_path()),
         );
         self.pdf.keep_only(self.ws.viewer.as_deref());
-        self.drag_out(&ctx, frame, lib);
         if self.ws.smart_dialog.is_some() {
             self.smart_dialog_ui(&ctx, lib);
         }
@@ -829,10 +836,18 @@ impl App {
         self.apply_actions(lib);
         self.end_frame_edits(lib);
         self.check_conflict(lib);
+        // Apply folder locks and edits before preparing the native file list.
+        let file_drag = self.drag_out(&ctx, frame, lib);
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
         self.run_draw_commands(&ctx);
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if let Some(drag) = file_drag {
+            self.start_file_drag(&ctx, frame, drag);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        drop(file_drag);
         match self.switch_to.take() {
             Some(Switch::Open(p)) => {
                 self.request_switch(crate::ui::dialogs::switch_warning::Target::Open(p))
