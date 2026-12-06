@@ -16,6 +16,10 @@ use crate::loader::{Tier, drag_job};
 use crate::locale::{tr_n, trf};
 use crate::theme::{self as t, font};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use self::linux as native;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "windows")]
@@ -72,15 +76,30 @@ impl NativeDrag {
 }
 
 fn native_drag_supported(frame: &eframe::Frame) -> bool {
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     {
         native::supported(frame)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
     {
         let _ = frame;
         false
     }
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn observe(frame: &eframe::Frame, ctx: &egui::Context) {
+    linux::observe(frame, ctx);
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn shutdown() {
+    linux::shutdown();
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn drop_position(ctx: &egui::Context) -> Option<Pos2> {
+    linux::drop_position(ctx)
 }
 
 impl App {
@@ -146,7 +165,7 @@ impl App {
 
     // Windows runs a native event loop until the drop. The caller releases
     // the library lock before starting a native session on any platform.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
     pub(crate) fn start_file_drag(
         &mut self,
         ctx: &egui::Context,
