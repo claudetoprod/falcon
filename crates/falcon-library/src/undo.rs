@@ -291,20 +291,23 @@ impl Library {
             }
         }
         if self.dirty.mtime {
-            write_json(&root.join("mtime.json"), &self.mtime)?;
+            self.write_mtime_file()?;
             report.mtime = true;
         }
         if self.dirty.metadata {
-            if let Err(e) = self.write_metadata_file() {
-                // A refused write (sync conflict, newer Eagle) is not
-                // retried: the caller reloads the library from disk.
-                if matches!(
-                    e,
-                    crate::Error::SyncConflict(_) | crate::Error::NewerLibrary { .. }
-                ) {
-                    self.dirty.metadata = false;
+            match self.write_metadata_file() {
+                Ok(index_written) => report.mtime |= index_written,
+                Err(e) => {
+                    // A refused write (sync conflict, newer Eagle) is not
+                    // retried: the caller reloads the library from disk.
+                    if matches!(
+                        e,
+                        crate::Error::SyncConflict(_) | crate::Error::NewerLibrary { .. }
+                    ) {
+                        self.dirty.metadata = false;
+                    }
+                    return Err(e);
                 }
-                return Err(e);
             }
             report.metadata = true;
         }
@@ -807,6 +810,160 @@ mod tests {
         assert_eq!(
             fs::read(path).unwrap(),
             serde_json::to_vec(&lib.metadata).unwrap()
+        );
+    }
+
+    #[test]
+    fn retrying_a_tag_rename_after_reopen_repairs_the_index() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut lib, a, b) = setup(tmp.path());
+        let root = lib.root().to_path_buf();
+        let mut ids = [a, b];
+        ids.sort();
+        let [first, second] = &ids;
+        lib.add_tags_to_items(&ids, &["old".into()]).unwrap();
+        let index = root.join("mtime.json");
+        let old_index = fs::read(&index).unwrap();
+        let originals = ids.each_ref().map(|id| {
+            let path = item(&lib, id).original_path(&root);
+            let bytes = fs::read(&path).unwrap();
+            (path, bytes)
+        });
+        lib.set_write_mode(WriteMode::Batched).unwrap();
+        assert_eq!(lib.rename_tag("old", "new").unwrap(), 2);
+
+        let blocked = item(&lib, second).info_dir(&root).join("metadata.json");
+        let saved = tmp.path().join("saved.json");
+        fs::rename(&blocked, &saved).unwrap();
+        fs::create_dir(&blocked).unwrap();
+        assert!(matches!(lib.flush(), Err(crate::Error::Io { path, .. }) if path == blocked));
+        // Prevent drop from finishing the failed batch before the library reopens.
+        lib.discard_pending_writes();
+        drop(lib);
+        fs::remove_dir(&blocked).unwrap();
+        fs::rename(&saved, &blocked).unwrap();
+
+        let mut lib = Library::open(&root).unwrap();
+        assert_eq!(item(&lib, first).tags, ["new"]);
+        assert_eq!(item(&lib, second).tags, ["old"]);
+        assert_eq!(fs::read(&index).unwrap(), old_index);
+        let copy = tmp.path().join("Read Only Copy.library");
+        lib.save_to(&copy).unwrap();
+        assert_eq!(fs::read(copy.join("mtime.json")).unwrap(), old_index);
+
+        lib.set_write_mode(WriteMode::Batched).unwrap();
+        assert_eq!(lib.rename_tag("old", "new").unwrap(), 1);
+        assert_eq!(lib.flush().unwrap().items, 1);
+        let lib = Library::open(&root).unwrap();
+        assert_eq!(lib.mtime.entries.len(), 2);
+        for (id, stamp) in &lib.mtime.entries {
+            assert_eq!(*stamp, item(&lib, id).last_modified);
+        }
+        assert_eq!(lib.mtime.all, Some(2));
+        assert!(lib.items().iter().all(|item| item.tags == ["new"]));
+        for (path, bytes) in originals {
+            assert_eq!(fs::read(path).unwrap(), bytes);
+        }
+    }
+
+    #[test]
+    fn retrying_a_tag_rename_with_no_item_changes_repairs_the_index() {
+        for mode in [WriteMode::Immediate, WriteMode::Batched] {
+            let tmp = tempfile::tempdir().unwrap();
+            let (mut lib, a, b) = setup(tmp.path());
+            let root = lib.root().to_path_buf();
+            let ids = [a, b];
+            lib.add_tags_to_items(&ids, &["old".into()]).unwrap();
+            lib.set_tag_starred("old", true).unwrap();
+            let index = root.join("mtime.json");
+            let saved = tmp.path().join("saved.json");
+            let block_index = || {
+                fs::rename(&index, &saved).unwrap();
+                fs::create_dir(&index).unwrap();
+            };
+            let restore_index = || {
+                fs::remove_dir(&index).unwrap();
+                fs::rename(&saved, &index).unwrap();
+            };
+
+            lib.set_write_mode(WriteMode::Batched).unwrap();
+            assert_eq!(lib.rename_tag("old", "new").unwrap(), 2);
+            block_index();
+            assert!(matches!(lib.flush(), Err(crate::Error::Io { path, .. }) if path == index));
+            lib.discard_pending_writes();
+            drop(lib);
+            restore_index();
+
+            let mut lib = Library::open(&root).unwrap();
+            assert!(lib.items().iter().all(|item| item.tags == ["new"]));
+            assert_eq!(lib.tags.starred_tags, ["old"]);
+            lib.set_write_mode(mode).unwrap();
+            block_index();
+            let retry = lib.rename_tag("old", "new");
+            let failed = if mode == WriteMode::Batched {
+                assert_eq!(retry.unwrap(), 0);
+                lib.flush().unwrap_err()
+            } else {
+                retry.unwrap_err()
+            };
+            assert!(matches!(failed, crate::Error::Io { path, .. } if path == index));
+            restore_index();
+
+            assert_eq!(lib.rename_tag("old", "new").unwrap(), 0);
+            if mode == WriteMode::Batched {
+                let report = lib.flush().unwrap();
+                assert!(report.mtime);
+                assert_eq!(report.items, 0);
+            }
+            let mut reopened = Library::open(&root).unwrap();
+            assert_eq!(reopened.tags.starred_tags, ["new"]);
+            assert_eq!(reopened.mtime.entries.len(), 2);
+            for (id, stamp) in &reopened.mtime.entries {
+                assert_eq!(*stamp, item(&reopened, id).last_modified);
+            }
+
+            // A healthy index does not need a write during a zero-item retry.
+            reopened.set_write_mode(mode).unwrap();
+            block_index();
+            assert_eq!(reopened.rename_tag("old", "new").unwrap(), 0);
+            assert!(!reopened.flush().unwrap().mtime);
+            restore_index();
+        }
+    }
+
+    #[test]
+    fn root_only_repair_preserves_an_index_changed_after_open() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (mut lib, a, b) = setup(tmp.path());
+        let root = lib.root().to_path_buf();
+        let index = root.join("mtime.json");
+        let mut changed = item(&lib, &a);
+        changed.last_modified += 1;
+        // Simulate the item record that reached disk before an interruption.
+        write_json(&changed.info_dir(&root).join("metadata.json"), &changed).unwrap();
+        let mut external = lib.mtime.clone();
+        external
+            .entries
+            .iter_mut()
+            .find(|(id, _)| id == &b)
+            .unwrap()
+            .1 = u64::MAX;
+        external.entries.push(("external".into(), 123));
+        lib = Library::open(&root).unwrap();
+        write_json(&index, &external).unwrap();
+        let metadata_before = fs::read(root.join("metadata.json")).unwrap();
+
+        assert!(
+            matches!(lib.rename_tag("old", "new"), Err(crate::Error::SyncConflict(path)) if path == root)
+        );
+        assert!(lib.take_conflict());
+        assert_eq!(
+            fs::read(index).unwrap(),
+            serde_json::to_vec(&external).unwrap()
+        );
+        assert_eq!(
+            fs::read(root.join("metadata.json")).unwrap(),
+            metadata_before
         );
     }
 

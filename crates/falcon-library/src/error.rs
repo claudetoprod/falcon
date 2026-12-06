@@ -52,9 +52,8 @@ pub enum Error {
         /// Its `applicationVersion`.
         version: String,
     },
-    /// `metadata.json` on disk is newer than the copy in memory: another
-    /// app or a sync tool changed it since falcon read it. The write was
-    /// refused, as Eagle refuses it; reload the library.
+    /// Another app or a sync tool changed `metadata.json` or `mtime.json`
+    /// after Falcon read it. The write was refused. Reload the library.
     #[error("{0} was changed by another app or device since falcon read it; reload the library")]
     SyncConflict(PathBuf),
     /// An `.eaglepack` could not be written or read.

@@ -1036,7 +1036,7 @@ impl Library {
         if self.batching(|d| d.metadata = true) {
             return Ok(());
         }
-        self.write_metadata_file()
+        self.write_metadata_file().map(|_| ())
     }
 
     /// Writes `tags.json` like [`Library::save_metadata`] writes metadata.

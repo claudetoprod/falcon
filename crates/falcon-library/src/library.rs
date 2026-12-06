@@ -31,6 +31,8 @@ pub struct Library {
     pub metadata: LibraryMetadata,
     /// `mtime.json`.
     pub mtime: MtimeIndex,
+    /// A previous process can save an item before it saves the index.
+    reconcile_mtime_on_write: bool,
     /// `tags.json`.
     pub tags: Tags,
     /// `saved-filters.json`, in menu order.
@@ -124,6 +126,7 @@ impl Library {
             root,
             metadata,
             mtime,
+            reconcile_mtime_on_write: true,
             tags,
             saved_filters,
             items,
@@ -327,7 +330,7 @@ impl Library {
     /// the one falcon last read or wrote, which means another app or a
     /// sync tool changed it meanwhile ([`Error::SyncConflict`]). A file
     /// that can't be read or parsed is overwritten.
-    pub(crate) fn write_metadata_file(&mut self) -> Result<()> {
+    pub(crate) fn write_metadata_file(&mut self) -> Result<bool> {
         let path = self.root.join(METADATA);
         if let Some(disk) = fs::read(&path)
             .ok()
@@ -349,9 +352,24 @@ impl Library {
                 return Err(Error::SyncConflict(self.root.clone()));
             }
         }
+        // A retry can save only the root metadata once every item record is current.
+        let repaired = self.reconciled_mtime();
+        let index_written = repaired.is_some();
+        if index_written {
+            // A root-only save normally leaves the index alone. Keep any index
+            // a sync has published since the application read its entries.
+            let disk: MtimeIndex = read_json(&self.root.join(MTIME))?;
+            if disk != self.mtime {
+                self.conflict = true;
+                return Err(Error::SyncConflict(self.root.clone()));
+            }
+            self.store_mtime(repaired)?;
+        } else {
+            self.reconcile_mtime_on_write = false;
+        }
         write_json(&path, &self.metadata)?;
         self.disk_stamp = self.metadata.modification_time;
-        Ok(())
+        Ok(index_written)
     }
 
     /// Whether a `metadata.json` write was refused since the last call
@@ -365,12 +383,46 @@ impl Library {
     /// Writes `mtime.json`, or marks it dirty in batched mode.
     pub(crate) fn write_mtime(&mut self) -> Result<()> {
         match self.write_mode {
-            WriteMode::Immediate => write_json(&self.root.join(MTIME), &self.mtime),
+            WriteMode::Immediate => self.write_mtime_file(),
             WriteMode::Batched => {
                 self.dirty.mtime = true;
                 Ok(())
             }
         }
+    }
+
+    /// Repairs older stamps on the first index write after opening the library.
+    /// Eagle indexes can omit items, and a sync can deliver the index first.
+    pub(crate) fn write_mtime_file(&mut self) -> Result<()> {
+        self.store_mtime(self.reconciled_mtime())
+    }
+
+    fn reconciled_mtime(&self) -> Option<MtimeIndex> {
+        if !self.reconcile_mtime_on_write {
+            return None;
+        }
+        let mut repaired = None;
+        for (index, (id, stamp)) in self.mtime.entries.iter().enumerate() {
+            if let Ok(pos) = self.items.binary_search_by(|item| item.id.cmp(id))
+                && self.items[pos].last_modified > *stamp
+            {
+                let index_file = repaired.get_or_insert_with(|| self.mtime.clone());
+                index_file.entries[index].1 = self.items[pos].last_modified;
+            }
+        }
+        repaired
+    }
+
+    fn store_mtime(&mut self, repaired: Option<MtimeIndex>) -> Result<()> {
+        write_json(
+            &self.root.join(MTIME),
+            repaired.as_ref().unwrap_or(&self.mtime),
+        )?;
+        if let Some(repaired) = repaired {
+            self.mtime = repaired;
+        }
+        self.reconcile_mtime_on_write = false;
+        Ok(())
     }
 }
 

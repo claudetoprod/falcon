@@ -311,6 +311,8 @@ falcon keeps a real history. `Library::begin_transaction(label)` starts recordin
 
 Falcon saves each JSON file with Storytold’s `craft-atomic`. It writes the complete record to a temporary file in the same directory, then replaces the previous file. If replacement fails, the previous file stays intact. A batch saves several files in sequence, so an interruption can leave some records at their previous version.
 
+If Falcon stops during a tag rename, open the library and repeat the rename. Falcon reads each item's saved tags and applies the rename to items that still have the old tag. An item record can also reach disk before its entry in `mtime.json`. On the next index or library metadata save, Falcon updates older index timestamps from the saved records. It preserves the sparse index used by Eagle. Opening the library or saving a copy preserves the index as read.
+
 ## Export (`.eaglepack`)
 
 An `.eaglepack` is how Eagle moves items and folders between libraries.
