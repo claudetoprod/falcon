@@ -26,7 +26,10 @@ use crate::app::{App, ViewState};
 use crate::loader::Tier;
 use crate::locale::tr;
 use crate::theme::{self as t, font};
-use crate::ui::widgets::{ext_placeholder, galley, viewer_ui};
+use crate::ui::widgets::{ICON_BUTTON_SIDE, ext_placeholder, galley, viewer_ui};
+
+/// Half the height of the tallest controls in the image toolbar row.
+pub(crate) const IMAGE_TOOLBAR_HALF: f32 = ICON_BUTTON_SIDE / 2.0;
 
 impl App {
     /// The open item's viewer, drawn by `parent` (the central panel) over
@@ -91,13 +94,12 @@ impl App {
         let ui = &mut viewer_ui(parent, screen, "viewer");
         let p = ui.painter().clone();
         p.rect_filled(screen, 0.0, t::p().main);
-        let height = crate::window_drag::slider_bar_height(
+        let (bar, cy) = crate::window_drag::toolbar_layout(
             ctx,
-            screen.top(),
-            image::ZOOM_ROW_HEIGHT / 2.0,
+            screen,
+            IMAGE_TOOLBAR_HALF,
             self.modes.presenting,
         );
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), height));
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         let (area, gif_bar) = self.gif_split(item, area);
 
@@ -112,7 +114,7 @@ impl App {
             .or(page)
             .or_else(|| self.ws.loader.get(&id, Tier::Full).cloned())
             .or_else(|| self.ws.loader.get(&id, Tier::Preview).cloned());
-        self.image_canvas(ui, lib, item, tex, bar, area, gif_bar);
+        self.image_canvas(ui, lib, item, tex, bar, cy, area, gif_bar);
     }
 
     /// Eagle's "cannot preview" page: the file's type, a line saying so

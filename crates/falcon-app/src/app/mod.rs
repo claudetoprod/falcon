@@ -786,17 +786,21 @@ impl App {
                     self.viewer(ui, lib, screen);
                 }
                 if self.ws.viewer.is_none() {
-                    let height = crate::window_drag::slider_bar_height(
-                        &ctx,
-                        full.top(),
-                        crate::ui::toolbar::GRID_ZOOM_CONTROLS_HALF,
-                        false,
-                    );
-                    let bar = Rect::from_min_size(full.min, vec2(full.width(), height));
+                    let (bar, cy) = if self.ws.scope == logic::Scope::Home {
+                        let bar = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+                        (bar, bar.center().y)
+                    } else {
+                        crate::window_drag::toolbar_layout(
+                            &ctx,
+                            full,
+                            crate::ui::toolbar::GRID_TOOLBAR_HALF,
+                            false,
+                        )
+                    };
                     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-                    self.toolbar(&mut top, lib);
+                    self.toolbar(&mut top, lib, cy);
                     if !self.show_inspector {
-                        let c = Pos2::new(bar.right() - 24.0, bar.center().y);
+                        let c = Pos2::new(bar.right() - 24.0, cy);
                         if icon_button(
                             &mut top,
                             c,

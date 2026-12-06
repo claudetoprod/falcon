@@ -64,7 +64,7 @@ Cloud AI providers can't be used: falcon-ai keeps API keys only in the macOS Key
 
 Start a drag on the slider thumb or track to change the grid thumbnail size or the image viewer zoom. The slider keeps control when the pointer moves outside it. Start a drag in an empty part of the toolbar to move the window. Double-click the empty area to maximize or restore the window. Click the viewer percentage button to open the zoom menu.
 
-On macOS, Falcon puts the zoom controls below the native title bar. Falcon makes the toolbar taller when the controls need more space. The image viewer leaves space below the **1:1** and **Fit** buttons.
+The grid and image viewer align the zoom controls with the other toolbar controls. On macOS, Falcon places the row below the native title bar and increases the toolbar height when more space is necessary.
 
 The Rename dialog for several items is Eagle's: a name template (default `Untitled - %N`, then the last one used) with counters `%N`…`%NNNN`, dates `%D`, `%M` (file modified) and `%B` (created) in five forms, `%T` tags and `%F` folder names (each sorted and joined with `-`) and `*` the original name, counting from Start at; or a find and replace (plain text or `/pattern/flags`). A case change applies to either, a preview lists every new name, and ten or more items ask first. As in Eagle, templated names lose `/`, `%` and emoji, and an emptied name keeps the original; the library then makes the name safe for a file and renames the original and its thumbnail.
 

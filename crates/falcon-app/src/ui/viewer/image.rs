@@ -61,7 +61,7 @@ pub(crate) struct ImageState {
 const CHECKER: f32 = 8.0;
 
 /// Height reserved for the zoom controls.
-pub(crate) const ZOOM_ROW_HEIGHT: f32 = 24.0;
+const ZOOM_ROW_HEIGHT: f32 = 24.0;
 
 impl App {
     /// Draws the picture `tex` (a frame of an animation, the full render or
@@ -75,6 +75,7 @@ impl App {
         item: &Item,
         tex: Option<TextureHandle>,
         bar: Rect,
+        cy: f32,
         area: Rect,
         gif_bar: Option<Rect>,
     ) {
@@ -90,7 +91,7 @@ impl App {
                 thumbnail::has_custom_thumbnail(item),
             )
         {
-            self.too_large(ui, lib, item, bar, area);
+            self.too_large(ui, lib, item, bar, cy, area);
             return;
         }
         if self.image.opened != id {
@@ -340,8 +341,7 @@ impl App {
         }
 
         // The bar on top: back and name, then zoom and the tools.
-        let (name_x, right) = audio::bar_shell(self, ui, item, bar);
-        let cy = bar.center().y;
+        let (name_x, right) = audio::bar_shell_at(self, ui, item, bar, cy);
         use crate::shortcuts::Command as C;
         let tip = |label: &str, cmd: C| match self.shortcuts.binding(cmd) {
             Some(c) => format!("{label} ({})", crate::shortcuts::display(ui.ctx(), &c)),
@@ -362,17 +362,11 @@ impl App {
         // Eagle's detail toolbar: the zoom slider and its % label (a menu of
         // sizes; right-click toggles actual size and fit), Actual Size, and
         // the fit-to-edge toggle.
-        let zoom_cy = crate::window_drag::slider_y(
-            ui.ctx(),
-            bar,
-            ZOOM_ROW_HEIGHT / 2.0,
-            self.modes.presenting,
-        );
         let mut x = right - 30.0;
         if image_zoom_button(
             ui,
             x,
-            zoom_cy,
+            cy,
             egui::Button::new(tr("Fit")).selected(self.image.edge),
         )
         .on_hover_text(t_edge)
@@ -381,7 +375,7 @@ impl App {
             zoom = Some(logic::ViewZoom::Edge);
         }
         x -= 48.0;
-        if image_zoom_button(ui, x, zoom_cy, egui::Button::new("1:1"))
+        if image_zoom_button(ui, x, cy, egui::Button::new("1:1"))
             .on_hover_text(t_actual)
             .clicked()
         {
@@ -389,7 +383,7 @@ impl App {
         }
         x -= 50.0;
         let label = ui.put(
-            Rect::from_center_size(Pos2::new(x, zoom_cy), vec2(50.0, ZOOM_ROW_HEIGHT)),
+            Rect::from_center_size(Pos2::new(x, cy), vec2(50.0, ZOOM_ROW_HEIGHT)),
             egui::Button::new(
                 egui::RichText::new(format!("{:.0}%", scale * 100.0))
                     .font(mono(12.0))
@@ -427,7 +421,7 @@ impl App {
                 logic::ViewZoom::Fit
             });
         }
-        let (hit, slider_zoom) = image_zoom_slider(ui, label.rect.left(), zoom_cy, scale);
+        let (hit, slider_zoom) = image_zoom_slider(ui, label.rect.left(), cy, scale);
         if let Some(new) = slider_zoom {
             picked = Some(new);
         }
@@ -442,7 +436,7 @@ impl App {
         let tools_left = self.edit_bar(ui, item, tools_x, cy);
         let tools_left = self.tiff_bar(ui, item, tools_left, cy);
         let tools_left = self.exposure_bar(ui, item, tools_left, cy);
-        audio::bar_name(ui, item, bar, name_x, tools_left);
+        audio::bar_name_at(ui, item, cy, name_x, tools_left);
 
         if let Some(z) = zoom {
             self.ws.view.zoom = logic::view_zoom(z, scale);
@@ -584,7 +578,15 @@ impl App {
     /// Eagle's "too large to preview" page for TIFF, HEIC and TGA images
     /// over its pixel limit: the thumbnail, a line giving the limit, and
     /// the Open With button. No full render is attempted.
-    fn too_large(&mut self, ui: &mut Ui, lib: &Library, item: &Item, bar: Rect, area: Rect) {
+    fn too_large(
+        &mut self,
+        ui: &mut Ui,
+        lib: &Library,
+        item: &Item,
+        bar: Rect,
+        cy: f32,
+        area: Rect,
+    ) {
         let resp = ui.interact(
             area,
             ui.scope_id().with("viewer-canvas"),
@@ -630,8 +632,8 @@ impl App {
         egui::Popup::menu(&b).show(|ui| {
             self.item_menu(ui, lib, item, std::slice::from_ref(&item.id));
         });
-        let (name_x, right) = audio::bar_shell(self, ui, item, bar);
-        audio::bar_name(ui, item, bar, name_x, right);
+        let (name_x, right) = audio::bar_shell_at(self, ui, item, bar, cy);
+        audio::bar_name_at(ui, item, cy, name_x, right);
     }
 }
 
@@ -696,8 +698,7 @@ pub(crate) fn paint_trail(painter: &egui::Painter, g: &Gesture) {
 }
 
 fn image_zoom_button(ui: &mut Ui, x: f32, cy: f32, button: egui::Button<'_>) -> egui::Response {
-    // The compact frame leaves 1 pt above the button at the native strip
-    // and at least 3 pt below it at the toolbar edge.
+    // Keep the compact button clear of the lower toolbar edge.
     let rect = Rect::from_center_size(Pos2::new(x, cy - 1.0), vec2(40.0, 20.0));
     ui.scope_builder(
         egui::UiBuilder::new()

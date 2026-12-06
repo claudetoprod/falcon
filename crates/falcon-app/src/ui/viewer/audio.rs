@@ -29,10 +29,19 @@ pub(crate) const PLAYED: Color32 =
 /// right, so a viewer can add its own controls there before `bar_name`
 /// fits the name into what is left.
 pub(crate) fn bar_shell(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect) -> (f32, f32) {
+    bar_shell_at(app, ui, item, bar, bar.center().y)
+}
+
+pub(super) fn bar_shell_at(
+    app: &mut App,
+    ui: &mut Ui,
+    item: &Item,
+    bar: Rect,
+    cy: f32,
+) -> (f32, f32) {
     let p = ui.painter().clone();
     p.rect_filled(bar, 0.0, t::p().main);
     window_drag(ui, bar, "viewer");
-    let cy = bar.center().y;
     // Leave room for the window buttons only when the bar starts at the
     // window's left edge (no sidebar beside it).
     let mut x = bar.left() + logic::bar_inset(bar.left() <= ui.ctx().content_rect().left() + 1.0);
@@ -102,6 +111,10 @@ pub(crate) fn bar_shell(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect) -> (
 
 /// The item's name in the viewer bar, between `left` and `right`.
 pub(crate) fn bar_name(ui: &Ui, item: &Item, bar: Rect, left: f32, right: f32) {
+    bar_name_at(ui, item, bar.center().y, left, right);
+}
+
+pub(super) fn bar_name_at(ui: &Ui, item: &Item, cy: f32, left: f32, right: f32) {
     let name = format!("{}.{}", item.name, item.ext);
     let g = galley(
         ui,
@@ -110,11 +123,8 @@ pub(crate) fn bar_name(ui: &Ui, item: &Item, bar: Rect, left: f32, right: f32) {
         t::p().text,
         (right - left - 12.0).clamp(0.0, 360.0),
     );
-    ui.painter().galley(
-        Pos2::new(left, bar.center().y - g.size().y / 2.0),
-        g,
-        t::p().text,
-    );
+    ui.painter()
+        .galley(Pos2::new(left, cy - g.size().y / 2.0), g, t::p().text);
 }
 
 /// The bar for viewers with no controls of their own in it (audio, font,

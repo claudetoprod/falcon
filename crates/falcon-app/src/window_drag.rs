@@ -1,7 +1,7 @@
 //! AppKit starts a window drag from the title bar strip at the top of a
-//! full-size content view, also over controls that egui draws there. Thus
-//! the zoom sliders stay below that strip, which `NSWindow.contentLayoutRect`
-//! gives on macOS. Other systems have no such strip.
+//! full-size content view, also over controls that egui draws there. The
+//! grid and image toolbar rows with zoom controls stay below that strip.
+//! `NSWindow.contentLayoutRect` gives its size on macOS.
 
 use eframe::egui::{Context, Id, Rect, Ui, ViewportId};
 
@@ -9,6 +9,9 @@ use crate::theme as t;
 
 /// Half the height of the image viewer slider hit box.
 pub(crate) const SLIDER_HALF: f32 = 9.0;
+
+const ROW_TOP_GAP: f32 = 1.0;
+const ROW_BOTTOM_GAP: f32 = 3.0;
 
 fn slider_key() -> Id {
     Id::unique("titlebar zoom slider")
@@ -62,29 +65,26 @@ fn strip_bottom(ctx: &Context, presenting: bool) -> f32 {
     ctx.data(|data| data.get_temp(strip_key())).unwrap_or(0.0)
 }
 
-/// The center of the zoom controls, clear of any native drag strip.
-pub(crate) fn slider_y(ctx: &Context, bar: Rect, half: f32, presenting: bool) -> f32 {
-    clear_y(bar.center().y, strip_bottom(ctx, presenting), half)
+/// The full toolbar rectangle and the center of its control row.
+pub(crate) fn toolbar_layout(
+    ctx: &Context,
+    mut bar: Rect,
+    control_half: f32,
+    presenting: bool,
+) -> (Rect, f32) {
+    let (height, center) = toolbar_row(bar.top(), strip_bottom(ctx, presenting), control_half);
+    bar.max.y = bar.top() + height;
+    (bar, center)
 }
 
-/// The height of a bar that fits the zoom controls below the native strip.
-pub(crate) fn slider_bar_height(ctx: &Context, top: f32, half: f32, presenting: bool) -> f32 {
-    bar_height(top, strip_bottom(ctx, presenting), half)
-}
-
-fn clear_y(center: f32, strip: f32, half: f32) -> f32 {
+fn toolbar_row(top: f32, strip: f32, half: f32) -> (f32, f32) {
+    let center = top + t::BAR_HEIGHT / 2.0;
     if strip > 0.0 {
-        center.max(strip + half)
+        let center = center.max(strip + ROW_TOP_GAP + half);
+        let height = t::BAR_HEIGHT.max(center + half + ROW_BOTTOM_GAP - top);
+        (height, center)
     } else {
-        center
-    }
-}
-
-fn bar_height(top: f32, strip: f32, half: f32) -> f32 {
-    if strip > 0.0 {
-        t::BAR_HEIGHT.max(strip - top + 2.0 * half)
-    } else {
-        t::BAR_HEIGHT
+        (t::BAR_HEIGHT, center)
     }
 }
 
@@ -143,25 +143,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sliders_move_below_the_native_strip_only_when_it_covers_them() {
-        assert_eq!(clear_y(24.0, 0.0, 8.0), 24.0, "no strip");
-        assert_eq!(clear_y(24.0, 16.0, 8.0), 24.0, "a short strip");
-        assert_eq!(clear_y(24.0, 28.0, 8.0), 36.0);
-        assert_eq!(bar_height(0.0, 0.0, SLIDER_HALF), t::BAR_HEIGHT);
-        assert_eq!(bar_height(0.0, 28.0, SLIDER_HALF), t::BAR_HEIGHT);
-        assert_eq!(bar_height(0.0, 40.0, SLIDER_HALF), 58.0);
-
-        let grid_half = crate::ui::toolbar::GRID_ZOOM_CONTROLS_HALF;
-        let grid_height = bar_height(0.0, 28.0, grid_half);
-        let grid_center = clear_y(grid_height / 2.0, 28.0, grid_half);
-        assert_eq!(grid_center - grid_half, 28.0);
-        assert_eq!(grid_center + grid_half, grid_height);
-
-        let viewer_half = crate::ui::viewer::image::ZOOM_ROW_HEIGHT / 2.0;
-        let viewer_height = bar_height(0.0, 32.0, viewer_half);
-        let viewer_center = clear_y(viewer_height / 2.0, 32.0, viewer_half);
-        assert_eq!(viewer_center - viewer_half, 32.0);
-        assert_eq!(viewer_center + viewer_half, viewer_height);
+    fn toolbar_rows_clear_the_native_strip_and_the_bottom_edge() {
+        let ctx = Context::default();
+        let screen = Rect::from_min_max(eframe::egui::Pos2::ZERO, eframe::egui::pos2(800.0, 600.0));
+        for half in [
+            crate::ui::toolbar::GRID_TOOLBAR_HALF,
+            crate::ui::viewer::IMAGE_TOOLBAR_HALF,
+        ] {
+            for strip in [0.0_f32, 6.0, 24.0, 32.0, 42.0] {
+                ctx.data_mut(|data| data.insert_temp(strip_key(), strip));
+                let (bar, center) = toolbar_layout(&ctx, screen, half, false);
+                assert_eq!(bar.min, screen.min);
+                assert_eq!(bar.right(), screen.right());
+                assert!(center - half >= strip + ROW_TOP_GAP);
+                assert!(center + half <= bar.bottom() - ROW_BOTTOM_GAP);
+                if strip <= 6.0 {
+                    assert_eq!(bar.height(), t::BAR_HEIGHT);
+                    assert_eq!(center, bar.center().y);
+                } else {
+                    assert_eq!(center - half, strip + ROW_TOP_GAP);
+                }
+            }
+        }
     }
 
     #[test]
@@ -172,16 +175,9 @@ mod tests {
             eframe::egui::pos2(0.0, -height),
             eframe::egui::pos2(400.0, 0.0),
         );
-        assert_eq!(slider_y(&ctx, bar, SLIDER_HALF, true), -height / 2.0);
-        assert_eq!(
-            slider_bar_height(&ctx, bar.top(), SLIDER_HALF, true),
-            height
-        );
+        let half = crate::ui::viewer::IMAGE_TOOLBAR_HALF;
+        assert_eq!(toolbar_layout(&ctx, bar, half, true), (bar, -height / 2.0));
         ctx.data_mut(|data| data.insert_temp(strip_key(), 36.0_f32));
-        assert_eq!(slider_y(&ctx, bar, SLIDER_HALF, true), -height / 2.0);
-        assert_eq!(
-            slider_bar_height(&ctx, bar.top(), SLIDER_HALF, true),
-            height
-        );
+        assert_eq!(toolbar_layout(&ctx, bar, half, true), (bar, -height / 2.0));
     }
 }
