@@ -104,17 +104,37 @@ On a clean Ubuntu 24.04 amd64 installation, `c838aa6b` lacked an X11 library tha
 
 The corrected `.deb` SHA-256 is `10a71bd7292d77e5ca263f4cc174399873e6f156368978522430a94d85764b90`. Default APT installation and installation without recommended packages passed in separate clean Ubuntu 24.04 amd64 environments under emulation on Apple Silicon. A new standard user launched a visible window in each. The minimal test supplied Xvfb and a working Mesa graphics stack. The physical Ubuntu ThinkPad verified the file and folder workflows with the identical app payload. The rebuilt AppImage SHA-256 is `68945973c94988dae2a07726eb05a83a8ccb9d7ca2f098303b9ec56a1c8b375c`. Its FUSE mount on the ThinkPad contained the same executable.
 
+### Common Alpha Candidate (2026-12-06)
+
+All five packages came from commit `7d9f8b6a43539a9d68f9104bed9fba92972f1452`. The following SHA-256 checksums identify the packages used for internal verification.
+
+| Package | SHA-256 |
+| --- | --- |
+| `Falcon-arm64.dmg` | `90416e2edf98c594a650e820ae838d064bcda4807faf408703a27a1100404ff8` |
+| `Falcon-x86_64.deb` | `10a71bd7292d77e5ca263f4cc174399873e6f156368978522430a94d85764b90` |
+| `Falcon-x86_64.AppImage` | `68945973c94988dae2a07726eb05a83a8ccb9d7ca2f098303b9ec56a1c8b375c` |
+| `Falcon-x86_64-setup.exe` | `81c8ef2f556ca3c471cd19f3abdc2229b553130cf7f1474dd7d8ef7773b3e858` |
+| `Falcon-x86_64-portable.zip` | `c8c9aa13f38804c62faee8d8110e70e3eaaf7dd7a50f969c606cc03762c79c4b` |
+
+On macOS, all 39 entries in the app bundle matched the version that passed the desktop and Eagle checks on macOS 27. File contents, permissions, symbolic links, and the ad hoc signature matched.
+
+On a clean Ubuntu 24.04 desktop under emulation, a standard user selected a folder through the GTK dialog and created a library. Falcon reopened that library after a normal exit. The physical ThinkPad tests covered content import, restart, file transfers, and recovery with the same executable.
+
+On the Windows 11 ThinkPad, a fresh standard account installed and removed the final package. The shortcuts and uninstall entry pointed to the installed app. Uninstall removed both and preserved the disposable library and an unrelated file. All 29 application files matched between the installer and the ZIP. FFmpeg passed 40 checks with each package. The installed desktop workflow, file copies to Explorer, and the Eagle compatibility check still require an interactive Windows session.
+
+The Windows CLI also attempted to create a folder while another process held the library metadata file open without delete sharing. Falcon reported the error. All library files retained their original hashes, and Falcon reopened the library while the handle was open. After the other process released the handle, the same command created exactly one folder.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
 
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
-| Apple Silicon Mac | The `c838aa6b` DMG passed the daily workflow, Finder export, and Eagle edit and reopen on macOS 27. | Complete the shared three-system handoff. Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
-| Ubuntu 24.04 x86-64 | Clean APT install and launch passed for `7d9f8b6a`. The same executable passed daily use, native recovery, X11 and Wayland transfers, and the library exchange on the ThinkPad. The AppImage mounted through FUSE. | Complete the shared handoff. Other distributions and older glibc versions need separate tests before release claims. |
-| Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Exercise the installed desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
+| Apple Silicon Mac | Internal alpha passed on macOS 27. The final package contains the app that passed daily use, Finder export, recovery, and the Eagle round trip. | Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
+| Ubuntu 24.04 x86-64 | Internal alpha passed. Clean installation, library creation and reopen, daily use on the ThinkPad, recovery, X11 and Wayland transfers, and the library exchange passed. The AppImage mounted through FUSE. | Test other distributions and older glibc versions before extending the support claim. |
+| Windows 11 x86-64 | The final installer passed clean-account installation and removal. The native PDF and FFmpeg checks and the CLI and API library workflow also passed. | Complete the installed desktop workflow, copy multiple originals to Explorer, and open the returned library in Eagle. Sign the installer for public release. |
 
-These results use separate development commits and do not describe one release candidate. These development builds have no public release. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
+The common candidate is private. The public download links point to the last published release. [Published releases](https://github.com/claudetoprod/falcon/releases)
 
 ### Development Verification (2026-12-05)
 
