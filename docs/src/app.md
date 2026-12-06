@@ -723,6 +723,12 @@ Dragging over empty grid space draws a rubber band, in every layout, as Eagle's 
 
 When the selected items leave the grid (moved to the Trash, restored or deleted from the Trash, removed from the open folder, or dragged onto another folder, which moves them out), the item after them is selected, or the one before at the end of the grid, as Eagle does. Items dragged into a subfolder the view shows (with Show Subfolder Content on) stay selected.
 
+## Grid Drag Preview
+
+Drag an item to show its thumbnail under the pointer. When you drag two or more items, the preview shows a stack and the item count.
+
+On macOS, hold the primary mouse button and move past the window edge to start a file drag. Drop the original files in Finder or another app. When a preview is unavailable, Falcon shows a file icon. Falcon can make a preview from the original if a local file has a supported format.
+
 ## Hover preview
 
 Hovering a card shows a faint zoom button in the bottom-right corner of its image (in the List layout, over the whole thumbnail). Resting on the button for 200 ms floats an enlarged copy of the image over the window, which dims behind it. Holding Z shows it at once for whichever card is under the pointer. The code is in `crates/falcon-app/src/hover.rs`.
@@ -1252,7 +1258,7 @@ Where originals are read:
 | HTTP API | Server thread | `/api/item/thumbnail` returns a path and reads nothing. The add-from-path routes import while holding the library lock, so adding a dataless file through the API still holds the window until it has downloaded (not yet handled) |
 | Refresh Thumbnail of several items | Background thread | Items still in iCloud are skipped as below; a progress modal shows the count, with Cancel between items |
 | Rotate, flip, crop, Refresh Thumbnail (one item), Refresh Palette | UI | Items still in iCloud are skipped, their download starts, and the status line says to try again |
-| Drag out | UI | The drag image falls back to a plain square instead of reading a dataless thumbnail; the files are passed by path |
+| Drag out | Image loader | Falcon uses a file icon for a dataless image. The file drag supplies paths to the drop target. |
 | ⌘C, Open in Default App, Open With, Show in Finder | UI | Paths only, never read |
 | Export to Computer, Export as .eaglepack, Import Eagle Package, Empty Trash | Background thread | The copy waits in its own thread |
 | Copy ▸ Base64, Copy ▸ Thumbnail (one item) | UI | Refused with a message while the file is in iCloud |
