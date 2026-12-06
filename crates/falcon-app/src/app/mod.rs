@@ -823,11 +823,11 @@ impl App {
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         if let Some(drag) = file_drag {
             self.start_file_drag(&ctx, frame, drag);
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         drop(file_drag);
         match self.switch_to.take() {
             Some(Switch::Open(p)) => {
