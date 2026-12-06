@@ -7,12 +7,12 @@ Statuses: **Done** works as in Eagle. **Partial** exists but is missing options 
 | Area | Done | Partial | Missing (local) | Missing (online/plugin) |
 |---|---|---|---|---|
 | Main window: menus, shortcuts, toolbar, sidebar, layouts | 272 | 0 | 0 | 6 |
-| Viewers and file formats | 206 | 0 | 0 | 5 |
+| Viewers and file formats | 206 | 1 | 0 | 5 |
 | Search, filters and organising | 223 | 0 | 0 | 0 |
 | Import, export, library, preferences and integrations | 207 | 0 | 0 | 20 |
-| **Total** | 908 | 0 | 0 | 31 |
+| **Total** | 908 | 1 | 0 | 31 |
 
-Rows marked **Not wanted (user decision)** (12) are Eagle features the user chose not to have in falcon; they are counted outside the local Missing total. Rows marked **Accepted difference (user decision)** (7) are counted outside the Partial total.
+Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The Partial row covers Windows and Linux support. The chapter totals summarize the code review against Eagle on macOS. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
 ## Fix first
 
 These are bugs, not missing features. The first four can lose data or edits.

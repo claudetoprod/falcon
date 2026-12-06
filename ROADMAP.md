@@ -4,11 +4,23 @@ Falcon is early alpha. This page summarises what is done, what is left and what 
 
 - [PARITY.md](PARITY.md): every Eagle 4.0.0 feature, with falcon's status checked against its code.
 - [FORMATS.md](FORMATS.md): every file format falcon handles, compared with Eagle's set.
-- [PLUGINS.md](PLUGINS.md): everything Eagle provides through plugins, and what falcon would build.
+- [PLUGINS.md](PLUGINS.md): the local plugin interface and the parts of Eagle's platform that Falcon supports.
 
-## Done
+## Release Status
 
-Of the 915 features in PARITY.md outside the online set, 908 are done and 7 are accepted differences; none is partly done or missing. That is about 99% done. A further 31 need an online service, an account or Eagle's plugin system and are counted separately.
+The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
+
+| Platform | Verified in the development build | Open release checks |
+| --- | --- | --- |
+| Apple Silicon Mac | Local disk image, folder creation, import, search, preview, trash and restore, export, library recovery, and the optional Home plugin in the main window | Clean Mac installation, complete desktop workflow, visual comparison with Eagle, reopening the edited library in Eagle, signing and notarization |
+| Ubuntu 24.04 x86-64 | Native app, folder workflows, original image viewer, FFmpeg playback tests, first-page PDF thumbnails, Mac library exchange, and a local window plugin | Inline Home display and input, packaged release on a clean desktop, full PDF reader, and other Linux gaps listed below |
+| Windows x86-64 | An earlier build ran on Windows 11. The current WebView2 plugin runtime passed a Windows cross-target check. | Native build, install, folder workflows, previews, plugin input and focus, and library exchange on the current candidate |
+
+The optional Dashboard adapts Eyestetix's Home design. Its source and tests live in a separate repository. The Mac development build shows Home in the main window with the same 47 assets and four pins as the reference. The release check covers item selection, the inspector, native item controls, folder navigation, and startup preferences. Ubuntu still needs a visible Home pane and the same input checks. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+
+## Eagle Feature Coverage
+
+The Mac reference checklist reports 908 implemented features and seven accepted differences. It lists 31 online or plugin items separately. A separate row marks Windows and Linux support partial. These counts describe the implementation. The [format sample inventory](FORMATS.md#format-sample-coverage) covers 103 of 124 extensions, including small fixtures and aliases. Visual fidelity and release readiness require the checks below.
 
 - **Library:** reads and writes Eagle-format libraries, byte-identical on round trips, with backups, restore, duplicate detection, `.eaglepack` import and export, a watched import folder, reloading on outside changes and sync conflict detection.
 - **Import:** thumbnails and colour palettes, folders with their structure, links, paste, drag and drop, screen capture and background imports.
@@ -55,7 +67,7 @@ On Ubuntu 24.04 x86-64, the desktop app at `fc68c4c3` opened a 47-item library o
 
 ## Left
 
-No local feature in [PARITY.md](PARITY.md) is missing or partly done. What follows is the accepted differences from Eagle, by theme, and the checks and work still open.
+The Mac checklist records the following differences from Eagle. Some workflows still need desktop tests. The [platform matrix](site/index.html#systems) lists additional gaps on Linux and Windows.
 
 - **File ▸ New… templates:** Sketch, Photoshop, Illustrator, text, Word, Excel, PowerPoint and XMind documents are written by falcon. Keynote, Pages, Numbers, XD and MindNode are listed but disabled: closed formats, deferred by the user's decision ([FORMATS.md](FORMATS.md) says why for each).
 - **3D:** the normal, bump and emissive maps and alpha blending are drawn and pass tests, but weren't compared with Eagle, by the user's decision. A few rare IFC shapes are skipped, as in web-ifc itself.
