@@ -8,7 +8,7 @@
 
     const post = window.ipc.postMessage.bind(window.ipc);
     const encode = JSON.stringify;
-    const send = message => post(encode({ ...message, token }));
+    const send = message => post(encode({ __proto__: null, ...message, token }));
     const callbacks = {
         create: [],
         run: [],
@@ -91,8 +91,127 @@
         });
     }
 
+    function homeGestures() {
+        const getter = (prototype, name) => Function.call.bind(
+            Object.getOwnPropertyDescriptor(prototype, name).get,
+        );
+        const phase = getter(Event.prototype, "eventPhase");
+        const button = getter(MouseEvent.prototype, "button");
+        const buttons = getter(MouseEvent.prototype, "buttons");
+        const clientX = getter(MouseEvent.prototype, "clientX");
+        const clientY = getter(MouseEvent.prototype, "clientY");
+        const defer = window.setTimeout.bind(window);
+        let observed;
+        let pressedPointer;
+        let activeDrag;
+
+        function observeGesture(event, type, pointer) {
+            observed = {
+                event, type, pointer,
+                x: clientX(event) * window.devicePixelRatio,
+                y: clientY(event) * window.devicePixelRatio,
+            };
+        }
+
+        // One observed native event authorizes one call during its dispatch.
+        function consume(event, first, second) {
+            if (!observed || observed.event !== event || !event.isTrusted || phase(event) === 0
+                || (observed.type !== first && observed.type !== second)) {
+                throw new TypeError("Expected a current Home input event");
+            }
+            const gesture = observed;
+            observed = undefined;
+            return gesture;
+        }
+
+        window.addEventListener("contextmenu", event => {
+            if (event.isTrusted) observeGesture(event, "contextmenu");
+        }, true);
+        window.addEventListener("dblclick", event => {
+            if (event.isTrusted && button(event) === 0) observeGesture(event, "double");
+        }, true);
+        const middleEvent = "onauxclick" in window ? "auxclick" : "mouseup";
+        window.addEventListener(middleEvent, event => {
+            if (event.isTrusted && button(event) === 1) observeGesture(event, "middle");
+        }, true);
+
+        function dragSignal(method, args) {
+            if (!closing && generation) send({ type: "call", id: ++nextId, generation, method, args });
+        }
+
+        function dragCancel() {
+            if (!activeDrag) return;
+            activeDrag = undefined;
+            dragSignal("falcon.dragCancel", []);
+        }
+
+        if (window.PointerEvent) {
+            const pointerId = getter(PointerEvent.prototype, "pointerId");
+            const isPrimary = getter(PointerEvent.prototype, "isPrimary");
+            window.addEventListener("pointerdown", event => {
+                if (!event.isTrusted || !isPrimary(event) || button(event) !== 0) return;
+                dragCancel();
+                pressedPointer = pointerId(event);
+            }, true);
+            window.addEventListener("pointermove", event => {
+                if (!event.isTrusted || pointerId(event) !== pressedPointer) return;
+                if (buttons(event) & 1) {
+                    observeGesture(event, "pointermove", pressedPointer);
+                } else {
+                    pressedPointer = undefined;
+                    dragCancel();
+                }
+            }, true);
+            for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+                window.addEventListener(type, event => {
+                    if (!event.isTrusted || pointerId(event) !== pressedPointer) return;
+                    if (type === "pointerup" && button(event) !== 0) return;
+                    observeGesture(event, type, pressedPointer);
+                    pressedPointer = undefined;
+                    const drag = activeDrag;
+                    // Cancel if the card never receives the end event or no longer exists.
+                    defer(() => {
+                        if (activeDrag === drag) dragCancel();
+                    }, 0);
+                }, true);
+            }
+        }
+
+        return Object.freeze({
+            inline: true,
+            openItemMenu(id, event) {
+                const { x, y } = consume(event, "contextmenu");
+                return request("falcon.itemMenu", [id, x, y]);
+            },
+            activateItem(id, event) {
+                const { type } = consume(event, "double", "middle");
+                return request("falcon.activateItem", [id, type]);
+            },
+            dragStart(ids, event) {
+                const { pointer, x, y } = consume(event, "pointermove");
+                if (activeDrag || pointer !== pressedPointer) {
+                    throw new TypeError("Expected the start of a Home drag");
+                }
+                activeDrag = { pointer };
+                return request("falcon.dragStart", [ids, x, y]);
+            },
+            dragMove(event) {
+                const { pointer, x, y } = consume(event, "pointermove");
+                if (activeDrag?.pointer !== pointer) throw new TypeError("No Home drag is active");
+                dragSignal("falcon.dragMove", [x, y]);
+            },
+            dragEnd(event) {
+                const { pointer, x, y } = consume(event, "pointerup");
+                if (activeDrag?.pointer !== pointer) throw new TypeError("No Home drag is active");
+                activeDrag = undefined;
+                dragSignal("falcon.dragEnd", [x, y]);
+            },
+            dragCancel,
+        });
+    }
+
     const eagle = Object.freeze({
-        ...(inline ? { falcon: Object.freeze({ inline: true }) } : {}),
+        ...(inline ? { falcon: homeGestures() } : {}),
         onPluginCreate: callback => observe("create", callback),
         onPluginRun: callback => observe("run", callback),
         onPluginShow: callback => observe("show", callback),

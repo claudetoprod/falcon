@@ -1,16 +1,20 @@
-use eframe::egui::{self, Rect, Ui};
+use eframe::egui::{self, Pos2, Rect, Ui};
 use falcon_library::Library;
 use falcon_plugin_protocol::{HostMessage, InlineBounds, WindowMessage};
+use serde_json::Value;
 use std::time::Duration;
 
 #[cfg(target_os = "linux")]
 use super::inline_linux::InlineWindow;
+use super::library::LibraryView;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use falcon_plugin_window::InlineWindow;
 
 use crate::app::{App, Workspace};
 use crate::locale::tr;
 use crate::logic::Scope;
+use crate::prefs::{DoubleClick, MiddleButton};
+use crate::ui::grid::home::ItemMenu;
 
 #[derive(Default)]
 pub(super) struct Home {
@@ -18,12 +22,14 @@ pub(super) struct Home {
     pub selected: Option<String>,
     pub pane: Option<Pane>,
     pub rect: Option<Rect>,
+    item_menu: Option<ItemMenu>,
 }
 
 impl Home {
     pub fn close(&mut self) {
         self.pane = None;
         self.rect = None;
+        self.item_menu = None;
     }
 
     pub fn remove(&mut self, id: &str) {
@@ -109,12 +115,20 @@ pub(super) fn bounds(ctx: &egui::Context, rect: Rect) -> Option<InlineBounds> {
     })
 }
 
+fn menu_anchor(bounds: InlineBounds, origin: Pos2, scale: f32, x: f64, y: f64) -> Option<Pos2> {
+    if !(0.0..f64::from(bounds.width)).contains(&x) || !(0.0..f64::from(bounds.height)).contains(&y)
+    {
+        return None;
+    }
+    Some(origin + egui::vec2(bounds.x as f32 + x as f32, bounds.y as f32 + y as f32) / scale)
+}
+
 impl App {
     pub(super) fn show_plugin_home(&self) -> bool {
         self.ws.scope == Scope::Home && self.ws.viewer.is_none()
     }
 
-    pub(crate) fn plugin_home_pane(&mut self, ui: &mut Ui) {
+    pub(crate) fn plugin_home_pane(&mut self, ui: &mut Ui, lib: &Library) {
         self.plugins.home.rect = Some(ui.max_rect().intersect(ui.clip_rect()));
         if !self
             .plugins
@@ -124,6 +138,17 @@ impl App {
             .is_some_and(|pane| pane.ready)
         {
             ui.centered_and_justified(|ui| ui.label(tr("Loading…")));
+        }
+        if let Some(menu) = self.plugins.home.item_menu.take()
+            && !self.any_modal_open()
+        {
+            let view = LibraryView::new(lib, &self.ws.org.unlocked, &[]);
+            if let Some(item) = view.item(&menu.item)
+                && menu.targets.iter().all(|id| view.item(id).is_some())
+                && menu.show(self, ui, lib, item)
+            {
+                self.plugins.home.item_menu = Some(menu);
+            }
         }
     }
 
@@ -171,10 +196,13 @@ impl App {
                     method,
                     args,
                 } => {
-                    let result = if requested == generation {
-                        self.plugin_call(lib, &method, &args, true)
-                    } else {
+                    let result = if requested != generation {
                         Err(tr("The active library changed").into())
+                    } else if ["falcon.itemMenu", "falcon.activateItem"].contains(&method.as_str())
+                    {
+                        self.plugin_home_item_gesture(lib, &pane, &method, &args)
+                    } else {
+                        self.plugin_call(lib, &method, &args, true)
                     };
                     let response = match result {
                         Ok(result) => HostMessage::Result { id, result },
@@ -193,6 +221,72 @@ impl App {
         }
     }
 
+    fn plugin_home_item_gesture(
+        &mut self,
+        lib: &Library,
+        pane: &Pane,
+        method: &str,
+        args: &Value,
+    ) -> Result<Value, String> {
+        let Some(bounds) = pane.bounds.filter(|_| pane.ready) else {
+            return Err("Home is not visible".into());
+        };
+        if self.any_modal_open() || egui::Popup::is_any_open(&self.ctx) {
+            return Err(tr("Close the open Falcon dialog first").into());
+        }
+        let Some([Value::String(id), details @ ..]) = args.as_array().map(Vec::as_slice) else {
+            return Err("Expected an item ID".into());
+        };
+        let view = LibraryView::new(lib, &self.ws.org.unlocked, &[]);
+        let item = view.item(id).ok_or("The item is unavailable")?;
+        match (method, details) {
+            ("falcon.itemMenu", [Value::Number(x), Value::Number(y)]) => {
+                let anchor = x
+                    .as_f64()
+                    .zip(y.as_f64())
+                    .and_then(|(x, y)| {
+                        menu_anchor(
+                            bounds,
+                            self.ctx.viewport_rect().min,
+                            self.ctx.pixels_per_point(),
+                            x,
+                            y,
+                        )
+                    })
+                    .ok_or("The menu position is outside Home")?;
+                if self.ws.selected.contains(id) {
+                    self.ws.selected.retain(|id| view.item(id).is_some());
+                } else {
+                    self.ws.selected = vec![id.clone()];
+                    self.ws.anchor = Some(id.clone());
+                }
+                self.plugins.home.item_menu = Some(ItemMenu::open(
+                    &self.ctx,
+                    anchor,
+                    id.clone(),
+                    self.ws.selected.clone(),
+                ));
+            }
+            ("falcon.activateItem", [Value::String(click)]) if click == "double" => {
+                if self.prefs.double_click == DoubleClick::External {
+                    self.open_grid_originals(lib, std::slice::from_ref(id));
+                } else {
+                    self.ws.viewer = Some(id.clone());
+                }
+            }
+            ("falcon.activateItem", [Value::String(click)]) if click == "middle" => {
+                if self.prefs.middle_button == MiddleButton::NewWindow
+                    && !falcon_library::media::is_audio(&item.ext.to_lowercase())
+                {
+                    self.open_preview_items(lib, std::slice::from_ref(id));
+                }
+            }
+            _ => return Err("Invalid Home item gesture".into()),
+        }
+        self.ctx.request_repaint();
+        Ok(Value::Bool(true))
+    }
+
     pub(super) fn sync_plugin_home(
         &mut self,
         frame: &eframe::Frame,
@@ -203,6 +297,7 @@ impl App {
             self.plugins.home.close();
             return;
         }
+        let bounds = bounds.filter(|_| self.plugins.home.item_menu.is_none());
         if let (Some(start), Some(bounds)) = (start, bounds) {
             let pane = start
                 .and_then(|(id, name, init)| Pane::mount(frame, id, name, init, bounds, &self.ctx));
@@ -248,6 +343,30 @@ fn clear_workspace(workspace: &mut Workspace) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_anchor_uses_the_visible_pane_and_window_scale() {
+        let pane = InlineBounds {
+            x: 200,
+            y: 96,
+            width: 1000,
+            height: 600,
+        };
+        let origin = egui::pos2(20.0, 10.0);
+        assert_eq!(
+            menu_anchor(pane, origin, 2.0, 50.0, 160.0),
+            Some(egui::pos2(145.0, 138.0))
+        );
+        for (x, y) in [
+            (-1.0, 50.0),
+            (50.0, -1.0),
+            (1000.0, 50.0),
+            (50.0, 600.0),
+            (f64::NAN, 0.0),
+        ] {
+            assert_eq!(menu_anchor(pane, origin, 2.0, x, y), None);
+        }
+    }
 
     #[test]
     fn a_popup_or_modal_hides_the_native_bounds() {

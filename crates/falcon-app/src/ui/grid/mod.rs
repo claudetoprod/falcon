@@ -25,6 +25,7 @@ pub(crate) mod duplicates;
 pub(crate) mod empty;
 pub(crate) use hints::CardHints;
 mod hints;
+pub(crate) mod home;
 mod hover_media;
 mod tag_sidebar;
 mod tags_page;
@@ -105,7 +106,7 @@ impl App {
     pub(crate) fn grid(&mut self, ui: &mut Ui, lib: &Library) {
         if self.ws.scope == Scope::Home {
             self.ws.order.clear();
-            self.plugin_home_pane(ui);
+            self.plugin_home_pane(ui, lib);
             return;
         }
         let area = ui.max_rect();
@@ -388,12 +389,16 @@ impl App {
         if let Some(id) = &double_clicked
             && self.prefs.double_click == crate::prefs::DoubleClick::External
         {
-            let files = crate::ui::viewer::open::originals(lib, std::slice::from_ref(id));
-            crate::open_with::open_default(&files);
-            self.used(&files);
+            self.open_grid_originals(lib, std::slice::from_ref(id));
         } else if let Some(id) = opened.or(double_clicked) {
             self.ws.viewer = Some(id);
         }
+    }
+
+    pub(crate) fn open_grid_originals(&mut self, lib: &Library, ids: &[String]) {
+        let files = crate::ui::viewer::open::originals(lib, ids);
+        crate::open_with::open_default(&files);
+        self.used(&files);
     }
 
     /// After `ids` leave the grid (trashed, restored, deleted or moved out

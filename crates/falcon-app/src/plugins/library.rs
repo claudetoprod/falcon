@@ -54,11 +54,7 @@ pub(super) fn dispatch(
     }
     let library = library.ok_or("No library is open")?;
     let args = args.as_array().ok_or("Expected a list of arguments")?;
-    let view = LibraryView {
-        library,
-        hidden: organize::hidden_folders(&library.metadata.folders, unlocked),
-        selected,
-    };
+    let view = LibraryView::new(library, unlocked, selected);
     let first = args.first().unwrap_or(&Value::Null);
     let second = args.get(1).unwrap_or(&Value::Null);
     let value = match method {
@@ -164,18 +160,30 @@ pub(super) fn dispatch(
     Ok(Reply::Value(value))
 }
 
-struct LibraryView<'a> {
+pub(super) struct LibraryView<'a> {
     library: &'a Library,
     hidden: HashSet<String>,
     selected: &'a [String],
 }
 
 impl<'a> LibraryView<'a> {
+    pub(super) fn new(
+        library: &'a Library,
+        unlocked: &HashSet<String>,
+        selected: &'a [String],
+    ) -> Self {
+        Self {
+            library,
+            hidden: organize::hidden_folders(&library.metadata.folders, unlocked),
+            selected,
+        }
+    }
+
     fn visible(&self, item: &Item) -> bool {
         !item.is_deleted && !organize::in_hidden(item, &self.hidden)
     }
 
-    fn item(&self, id: &str) -> Option<&'a Item> {
+    pub(super) fn item(&self, id: &str) -> Option<&'a Item> {
         // Library items are kept sorted by id.
         let items = self.library.items();
         let idx = items.binary_search_by(|i| i.id.as_str().cmp(id)).ok()?;
