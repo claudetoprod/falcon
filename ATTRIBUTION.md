@@ -1,6 +1,6 @@
 # Artwork credits
 
-The screenshots in this repository show falcon at work on a demo library of public-domain artworks from the [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images). They are released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+The screenshots and feature demos show Falcon with artwork from the Art Institute of Chicago. The museum provides these public-domain images under CC0. [Museum open-access collection](https://www.artic.edu/open-access/open-access-images) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 | Work | Artist | Date | Source |
 |---|---|---|---|

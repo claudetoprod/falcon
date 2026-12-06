@@ -73,6 +73,8 @@
 
 Every screenshot here is the real app at work on public-domain art. The credits are in [ATTRIBUTION.md](ATTRIBUTION.md).
 
+Watch the Ubuntu alpha in use. [Folder organization](https://claudetoprod.github.io/falcon/#demo-organize) · [Asset search](https://claudetoprod.github.io/falcon/#demo-search) · [Artwork preview](https://claudetoprod.github.io/falcon/#demo-browse)
+
 <table>
   <tr>
     <td width="50%" valign="top">
