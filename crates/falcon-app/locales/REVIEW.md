@@ -198,6 +198,8 @@ The core words, so every file uses one term for one thing.
 
 - Machine translations cover the Plugins menu, its shortcut, and the import and removal messages. They also cover window errors, including a missing helper or WebKitGTK runtime on Linux.
 
+- Machine translations cover the welcome flow note about library folders and backups.
+
 ## Reviewed
 
 Nothing yet.

@@ -337,7 +337,13 @@ impl App {
                     }
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new(tr("The library is a folder stored on this Mac. Back it up as you would any other files.")).size(12.0).color(t::p().text_muted));
+                ui.label(
+                    RichText::new(tr(
+                        "The library is a folder. Back it up as you would any other folder.",
+                    ))
+                    .size(12.0)
+                    .color(t::p().text_muted),
+                );
                 ui.add_space(6.0);
                 if ui.link(tr("Open Existing Library…")).clicked() {
                     self.pick_library();

@@ -2069,7 +2069,7 @@
   "The item's file becomes a copy of “{file}”. Its name, tags, folders and notes stay; the current file is deleted.": "The item's file becomes a copy of “{file}”. Its name, tags, folders and notes stay; the current file is deleted.",
   "The items were copied, but the folders couldn't be saved: {error}": "The items were copied, but the folders couldn't be saved: {error}",
   "The language of the sample text and the thumbnail": "The language of the sample text and the thumbnail",
-  "The library is a folder stored on this Mac. Back it up as you would any other files.": "The library is a folder stored on this Mac. Back it up as you would any other files.",
+  "The library is a folder. Back it up as you would any other folder.": "The library is a folder. Back it up as you would any other folder.",
   "The library is still missing": "The library is still missing",
   "The library isn't open any more": "The library isn't open any more",
   "The library was reloaded.": "The library was reloaded.",

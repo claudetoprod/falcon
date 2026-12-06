@@ -2069,7 +2069,7 @@
   "The item's file becomes a copy of “{file}”. Its name, tags, folders and notes stay; the current file is deleted.": "El archivo del elemento pasa a ser una copia de «{file}». Se conservan su nombre, etiquetas, carpetas y notas; el archivo actual se elimina.",
   "The items were copied, but the folders couldn't be saved: {error}": "Los elementos se copiaron, pero no se pudieron guardar las carpetas: {error}",
   "The language of the sample text and the thumbnail": "El idioma del texto de muestra y de la miniatura",
-  "The library is a folder stored on this Mac. Back it up as you would any other files.": "La biblioteca es una carpeta guardada en este Mac. Haz copias de seguridad como con cualquier otro archivo.",
+  "The library is a folder. Back it up as you would any other folder.": "La biblioteca es una carpeta. Haz una copia de seguridad como con cualquier otra carpeta.",
   "The library is still missing": "La biblioteca sigue sin encontrarse",
   "The library isn't open any more": "La biblioteca ya no está abierta",
   "The library was reloaded.": "Se recargó la biblioteca.",

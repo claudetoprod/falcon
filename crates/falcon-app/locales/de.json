@@ -2069,7 +2069,7 @@
   "The item's file becomes a copy of “{file}”. Its name, tags, folders and notes stay; the current file is deleted.": "Die Datei des Objekts wird zu einer Kopie von „{file}“. Name, Tags, Ordner und Notizen bleiben erhalten; die aktuelle Datei wird gelöscht.",
   "The items were copied, but the folders couldn't be saved: {error}": "Die Objekte wurden kopiert, die Ordner konnten aber nicht gesichert werden: {error}",
   "The language of the sample text and the thumbnail": "Die Sprache von Beispieltext und Miniatur",
-  "The library is a folder stored on this Mac. Back it up as you would any other files.": "Die Mediathek ist ein Ordner auf diesem Mac. Sichern Sie sie wie alle anderen Dateien.",
+  "The library is a folder. Back it up as you would any other folder.": "Die Mediathek ist ein Ordner. Sichern Sie ihn wie jeden anderen Ordner.",
   "The library is still missing": "Die Mediathek fehlt weiterhin",
   "The library isn't open any more": "Die Bibliothek ist nicht mehr geöffnet",
   "The library was reloaded.": "Die Mediathek wurde neu geladen.",
