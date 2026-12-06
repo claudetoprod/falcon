@@ -120,11 +120,17 @@ On macOS, all 39 entries in the app bundle matched the version that passed the d
 
 On a clean Ubuntu 24.04 desktop under emulation, a standard user selected a folder through the GTK dialog and created a library. Falcon reopened that library after a normal exit. The physical ThinkPad tests covered content import, restart, file transfers, and recovery with the same executable.
 
-On the Windows 11 ThinkPad, a fresh standard account installed and removed the final package. The shortcuts and uninstall entry pointed to the installed app. Uninstall removed both and preserved the disposable library and an unrelated file. All 29 application files matched between the installer and the ZIP. FFmpeg passed 40 checks with each package. The remaining Windows checks include the daily library workflow, file copies to Explorer, and the Eagle compatibility check.
+On the Windows 11 ThinkPad, a fresh standard account installed and removed the final package. The shortcuts and uninstall entry pointed to the installed app. Uninstall removed both and preserved the disposable library and an unrelated file. All 29 application files matched between the installer and the ZIP. FFmpeg passed 40 checks with each package.
 
 The Windows CLI also attempted to create a folder while another process held the library metadata file open without delete sharing. Falcon reported the error. All library files retained their original hashes, and Falcon reopened the library while the handle was open. After the other process released the handle, the same command created exactly one folder.
 
 The installed Falcon app opened a three-page PDF on the physical Windows 11 desktop. Find highlighted the only match for `NEPHRITE` on page two. Ctrl+P opened the print dialog. Escape returned to the same page. This check stopped before print submission.
+
+### Windows Library Workflow (2026-12-06)
+
+The installed app from `7d9f8b6a` created a new library and opened the copy that traveled between the three systems. In the copy, Falcon created a child folder under **Beta Reviewed** and renamed it **Windows Daily Review**. The Windows file and folder dialogs each imported their selected content.
+
+Falcon assigned **Daily Rosette** to the new folder, saved its tag and four-star rating, and found it by name. The item returned from Trash. After restart, Falcon showed nine items and seven folders. The tag view found the restored item with its original folder and rating.
 
 ## Release Status
 
@@ -134,7 +140,7 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | --- | --- | --- |
 | Apple Silicon Mac | Internal alpha passed on macOS 27. The final package contains the app that passed daily use, Finder export, recovery, and the Eagle round trip. | Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
 | Ubuntu 24.04 x86-64 | Internal alpha passed. Clean installation, library creation and reopen, daily use on the ThinkPad, recovery, X11 and Wayland transfers, and the library exchange passed. The AppImage mounted through FUSE. | Test other distributions and older glibc versions before extending the support claim. |
-| Windows 11 x86-64 | The final installer passed clean-account installation and removal. The native PDF and FFmpeg checks and the CLI and API library workflow also passed. | Complete the installed desktop workflow, copy multiple originals to Explorer, and open the returned library in Eagle. Sign the installer for public release. |
+| Windows 11 x86-64 | The installed app passed library creation, import, folder edits, search, Trash, restore, and persistence after restart. The clean installation and removal, native PDF reader, and FFmpeg checks also passed. | Verify photo zoom, video playback, original export, file copies to Explorer, and the returned library in Eagle. Sign the installer for public release. |
 
 The common candidate is private. The public download links point to the last published release. [Published releases](https://github.com/claudetoprod/falcon/releases)
 
