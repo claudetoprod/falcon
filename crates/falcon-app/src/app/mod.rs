@@ -548,7 +548,7 @@ impl eframe::App for App {
 
 impl App {
     /// One frame of the main window.
-    pub(crate) fn draw(
+    fn draw(
         &mut self,
         ui: &mut Ui,
         frame: &mut eframe::Frame,
