@@ -298,7 +298,7 @@ cargo run --release -p falcon-app</pre>
     <div class="wrap">
       <div class="eyebrow">Features</div>
       <h2>Features</h2>
-      <p class="intro">Falcon keeps your references, assets and inspiration in one library on disk. This section describes private development features, not the current public downloads. The status section below identifies the source and lists platform checks and limits.</p>
+      <p class="intro">Falcon keeps your references, assets and inspiration in one library on disk. These features describe the internal alpha. <a href="#status" style="color: var(--accent)">Release Status</a> identifies the tested source and the version you can download.</p>
 
       <div class="feature">
         <div class="text">
@@ -437,7 +437,7 @@ tags:    2</pre>
     <div class="wrap">
       <div class="eyebrow">Status</div>
       <h2>Release Status</h2>
-      <p class="intro">Candidate <code>7d9f8b6a</code> passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. The feature map below describes this candidate. The public download is <a href="https://github.com/claudetoprod/falcon/releases/tag/v0.1.4" style="color: var(--accent)">Falcon v0.1.4</a>, an earlier alpha.</p>
+      <p class="intro">Candidate <a href="https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452" style="color: var(--accent)"><code>7d9f8b6a</code></a> passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. The feature map below describes this candidate. The public download is <a href="https://github.com/claudetoprod/falcon/releases/tag/v0.1.4" style="color: var(--accent)">Falcon v0.1.4</a>, an earlier alpha.</p>
       <p class="fine">Eagle on macOS is the feature reference. The public repository contains the <a href="https://github.com/claudetoprod/falcon/blob/main/ROADMAP.md" style="color: var(--accent)">roadmap</a>, <a href="https://github.com/claudetoprod/falcon/blob/main/PARITY.md" style="color: var(--accent)">feature checklist</a>, and <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">format inventory</a>.</p>
       <div class="status">
         <div class="card"><h4>Working today</h4>
@@ -467,12 +467,13 @@ tags:    2</pre>
       </div>
 
       <h3 class="matrix-title" id="systems">On each system</h3>
+      <p class="fine">✓ Supported · ◐ Limited support · Pending (implemented, desktop check open) · — Unavailable on this system</p>
       <div class="matrix"><table>
         <thead><tr><th>Feature</th><th>Mac</th><th>Windows</th><th>Linux</th><th>Notes</th></tr></thead>
         <tbody>
         <tr><th scope="row">Libraries, import, folders, tags, smart folders, search, layouts, the viewer, the command-line tool and HTTP API</th><td class="y" title="Installed app workflows passed">✓</td><td class="y" title="Installed app, CLI and local API workflows passed">✓</td><td class="y" title="Installed app workflows passed">✓</td><td class="note">The installed Windows app imported files and folders, saved edits, restored an item from Trash, and reopened the library with the edits intact.</td></tr>
         <tr><th scope="row">Video playback</th><td class="y" title="Works">✓</td><td class="y" title="Installed playback passed on the Windows ThinkPad">✓</td><td class="y" title="Installed app playback passed">✓</td><td class="note">Mac uses AVFoundation and FFmpeg. The installed Windows and Ubuntu apps played the video sample with bundled FFmpeg.</td></tr>
-        <tr><th scope="row">PDF Grid Thumbnails</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Implemented in development source; native desktop check open">◐</td><td class="y" title="Installed app check passed">✓</td><td class="note">The shared PdfCraft source draws the first page. Windows package tests passed. A desktop check of thumbnail creation in the grid remains open.</td></tr>
+        <tr><th scope="row">PDF Grid Thumbnails</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Grid thumbnail creation still needs a Windows desktop check">Pending</td><td class="y" title="Installed app check passed">✓</td><td class="note">The shared PdfCraft source draws the first page. Windows package tests passed. A desktop check of thumbnail creation in the grid remains open.</td></tr>
         <tr><th scope="row">PDF Reader</th><td class="y" title="Installed app check passed">✓</td><td class="y" title="The installed Windows app displayed pages and found text.">✓</td><td class="y" title="Installed app check passed">✓</td><td class="note">All three use the same Falcon controls and PdfCraft renderer. The installed Windows app found text on page two and opened the print dialog. Windows print output still needs a check.</td></tr>
         <tr><th scope="row">HEIC, AVIF and JPEG XL</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Read through macOS</td></tr>
         <tr><th scope="row">Thumbnails through QuickLook: Office, iWork and many design files</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">Elsewhere, the preview picture stored in the file, where it has one</td></tr>
@@ -497,7 +498,7 @@ tags:    2</pre>
         <tr><th scope="row">heic, heif, avif, jxl</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Through macOS; JPEG XL needs macOS 14</td></tr>
         <tr><th scope="row">ico, icns, dds</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook on the Mac</td></tr>
         <tr><th scope="row">ai, ait, eps</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">The Mac viewer redraws PDF-compatible AI regions. All three platforms can draw first-page AI thumbnails.</td></tr>
-        <tr><th scope="row">pdf</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="The installed Windows reader passed. Grid thumbnail creation and print output still need checks.">◐</td><td class="y" title="Installed app check passed">✓</td><td class="note">All three platforms share first-page thumbnails and a reader with find, spreads, rotation, and print. The installed Windows reader displayed the pages and found text. Windows grid thumbnail creation and print output still need checks.</td></tr>
+        <tr><th scope="row">pdf</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="The installed Windows reader passed. Grid thumbnail creation and print output still need checks.">Reader ✓</td><td class="y" title="Installed app check passed">✓</td><td class="note">All three platforms share first-page thumbnails and a reader with find, spreads, rotation, and print. The installed Windows reader displayed the pages and found text. Windows grid thumbnail creation and print output still need checks.</td></tr>
         <tr><th scope="row">txt</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">An editor that saves as you type</td></tr>
         <tr><th scope="row">doc, docx, xls, xlsx, ppt, pptx, key, pages, numbers</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook on the Mac. Elsewhere, the preview picture in the file, where it has one</td></tr>
         <tr><th scope="row">Design files: xd, sketch, fig, afdesign, afphoto, c4d, blend, clip, skp, dwg, cdr, indd and more</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook where the app that makes them is installed, else the preview picture in the file</td></tr>
@@ -523,10 +524,9 @@ tags:    2</pre>
         <tr><th scope="row">Cloud models: OpenAI, Anthropic, Google Gemini, DeepSeek and Tongyi Qwen</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Keys are kept in the macOS Keychain; Windows and Linux have no key store yet</td></tr>
         <tr><th scope="row">AI steps in Actions: auto-tag, and write a description into the notes</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">With a local model on Windows and Linux</td></tr>
         <tr><th scope="row">MCP server: lets AI assistants use your library</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">Built in, off until you turn it on</td></tr>
-        <tr><th scope="row">Local window plugins</th><td class="y" title="Dashboard host check passed">✓</td><td title="Native host check pending">Pending</td><td class="y" title="Dashboard host check passed">✓</td><td class="note">Import a local Eagle-style window project with the Plugins button. Dashboard is optional. Windows native hosting and the Plugin Center remain open; other Eagle plugin types need more support.</td></tr>
+        <tr><th scope="row">Local window plugins</th><td class="y" title="Dashboard host check passed">✓</td><td class="h" title="Native host check pending">Pending</td><td class="y" title="Dashboard host check passed">✓</td><td class="note">Import a local Eagle-style window project with the Plugins button. Dashboard is optional. Windows native hosting and the Plugin Center remain open; other Eagle plugin types need more support.</td></tr>
         </tbody>
         </table></div>
-      <p class="fine">✓ works in the development source · ◐ partly or awaiting a desktop check · — not yet.</p>
       <p class="fine">Public downloads are early alpha. The Mac app is ad hoc signed and not notarized. The Windows and Linux packages are unsigned.</p>
     </div>
   </section>

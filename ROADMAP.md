@@ -1,6 +1,6 @@
 # Roadmap
 
-The public release is early alpha. The private candidate passed the [three-platform internal alpha](#release-status). The detail lives in three files, which are the source of truth:
+The public release is early alpha. The source on `main` includes the candidate that passed the [three-platform internal alpha](#release-status). Three documents track Falcon's features, file formats, and plugins.
 
 - [PARITY.md](PARITY.md): every Eagle 4.0.0 feature, with falcon's status checked against its code.
 - [FORMATS.md](FORMATS.md): every file format falcon handles, compared with Eagle's set.
@@ -156,7 +156,7 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | Ubuntu 24.04 x86-64 | Internal alpha passed. Clean installation, library creation and reopen, daily use on the ThinkPad, recovery, X11 and Wayland transfers, and the library exchange passed. The AppImage mounted through FUSE. | Test other distributions and older glibc versions before extending the support claim. |
 | Windows 11 x86-64 | Internal alpha passed on the ThinkPad. The installed app passed daily use, image zoom, PDF search, video playback, damaged-file handling, original export, Explorer copies, and the Eagle round trip. | Sign the installer for public release. |
 
-The common candidate is private. The public download links point to the last published release. [Published releases](https://github.com/claudetoprod/falcon/releases)
+You can build the internal alpha from [the tested source](https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452). The download links install [Falcon v0.1.4](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4).
 
 ### Development Verification (2026-12-05)
 
