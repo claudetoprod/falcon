@@ -2,8 +2,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use eframe::egui::{
     self, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, TextureHandle, Vec2, vec2,
@@ -13,7 +12,7 @@ use falcon_library::model::Item;
 use image::{Rgba, RgbaImage};
 
 use crate::app::{App, DragItems};
-use crate::loader::{Tier, drag_job, job_for};
+use crate::loader::{Tier, drag_job};
 use crate::locale::{tr_n, trf};
 use crate::theme::{self as t, font};
 
@@ -33,22 +32,37 @@ pub(crate) struct FileDrag {
 
 #[derive(Default)]
 pub(crate) struct NativeDrag {
-    active: Arc<AtomicBool>,
-    /// A file drop can reach winit after the native completion callback.
+    status: Arc<Mutex<DragStatus>>,
     files: HashSet<PathBuf>,
+}
+
+#[derive(Default, PartialEq)]
+enum DragStatus {
+    #[default]
+    Idle,
+    Active,
+    /// The OS accepted a drop back into Falcon. Winit may still owe that batch.
+    Returned,
 }
 
 impl NativeDrag {
     pub(crate) fn active(&self) -> bool {
-        self.active.load(Ordering::Relaxed)
+        *self.status.lock().unwrap() == DragStatus::Active
     }
 
     pub(crate) fn filter_incoming(&mut self, drops: &mut Vec<PathBuf>) {
-        if self.active() {
-            drops.clear();
-        } else {
-            let files = std::mem::take(&mut self.files);
-            drops.retain(|path| !files.contains(path));
+        let mut status = self.status.lock().unwrap();
+        match *status {
+            DragStatus::Active => drops.retain(|path| !self.files.remove(path)),
+            DragStatus::Returned if !drops.is_empty() => {
+                // Winit queues all paths in one native drop together. Empty
+                // redraws between native completion and that batch are fine.
+                drops.retain(|path| !self.files.contains(path));
+                self.files.clear();
+                *status = DragStatus::Idle;
+            }
+            DragStatus::Returned => {}
+            DragStatus::Idle => self.files.clear(),
         }
     }
 }
@@ -67,17 +81,15 @@ fn native_drag_supported(frame: &eframe::Frame) -> bool {
 
 impl App {
     /// Give the loader a turn before the pointer leaves the window.
-    pub(super) fn prepare_drag_preview(&mut self, lib: &Library, item: &Item) {
+    fn prepare_drag_preview(&mut self, lib: &Library, item: &Item) {
         let loader = &mut self.ws.loader;
         if loader.drag_preview(&item.id).is_some() || loader.has_failed(&item.id, Tier::Drag) {
             return;
         }
-        let cached_grid = loader.get(&item.id, Tier::Grid).is_some();
-        let grid = (!cached_grid && !loader.has_failed(&item.id, Tier::Grid))
-            .then(|| job_for(item, lib.root(), Tier::Grid))
-            .flatten();
-        let job = grid.unwrap_or_else(|| drag_job(item, lib.root(), cached_grid));
-        self.ws.frame_jobs.insert(0, job);
+        let use_thumbnail = !loader.has_failed(&item.id, Tier::Grid);
+        if let Some(job) = drag_job(item, lib.root(), use_thumbnail) {
+            self.ws.frame_jobs.insert(0, job);
+        }
     }
 
     pub(crate) fn drag_out(
@@ -95,15 +107,7 @@ impl App {
             && self.ws.order.contains(&item.id)
         {
             self.prepare_drag_preview(lib, item);
-            let texture = [
-                Tier::Grid,
-                Tier::Drag,
-                Tier::Preview,
-                Tier::Card,
-                Tier::Full,
-            ]
-            .into_iter()
-            .find_map(|tier| self.ws.loader.get(&item.id, tier).cloned());
+            let texture = self.ws.loader.drag_texture(ctx, &item.id);
             draw_drag_ghost(ctx, item, texture.as_ref(), drag.ids.len(), pos);
         }
         None
@@ -144,15 +148,19 @@ impl App {
         frame: &eframe::Frame,
         drag: FileDrag,
     ) {
-        let done = self.native_drag.active.clone();
-        self.native_drag.files.extend(drag.files.iter().cloned());
-        done.store(true, Ordering::Relaxed);
+        let status = self.native_drag.status.clone();
+        self.native_drag.files = drag.files.iter().cloned().collect();
+        *status.lock().unwrap() = DragStatus::Active;
         let redraw = ctx.clone();
-        if let Err(error) = native::start(frame, drag.files, drag.image, move || {
-            done.store(false, Ordering::Relaxed);
+        if let Err(error) = native::start(frame, drag.files, drag.image, move |returned| {
+            *status.lock().unwrap() = if returned {
+                DragStatus::Returned
+            } else {
+                DragStatus::Idle
+            };
             redraw.request_repaint();
         }) {
-            self.native_drag.active.store(false, Ordering::Relaxed);
+            *self.native_drag.status.lock().unwrap() = DragStatus::Idle;
             self.native_drag.files.clear();
             self.flash_error(trf("Could not drag out: {error}", &[("error", &error)]));
         }
@@ -482,18 +490,33 @@ mod tests {
     #[test]
     fn a_late_self_drop_does_not_reimport_the_original() {
         let original = PathBuf::from("original.png");
+        let early = PathBuf::from("early.png");
         let another = PathBuf::from("another.png");
         let mut native = NativeDrag {
-            active: Arc::new(AtomicBool::new(true)),
-            files: HashSet::from([original.clone()]),
+            status: Arc::new(Mutex::new(DragStatus::Active)),
+            files: HashSet::from([original.clone(), early.clone()]),
         };
-        let mut drops = vec![original.clone()];
+        let mut drops = vec![early];
         native.filter_incoming(&mut drops);
         assert!(drops.is_empty());
-        native.active.store(false, Ordering::Relaxed);
+        *native.status.lock().unwrap() = DragStatus::Returned;
+        native.filter_incoming(&mut Vec::new());
+        native.filter_incoming(&mut Vec::new());
         let mut drops = vec![original.clone(), another.clone()];
         native.filter_incoming(&mut drops);
         assert_eq!(drops, [another]);
+        let mut later = vec![original.clone()];
+        native.filter_incoming(&mut later);
+        assert_eq!(later, [original]);
+    }
+
+    #[test]
+    fn a_drag_which_does_not_return_allows_an_independent_drop_of_the_original() {
+        let original = PathBuf::from("original.png");
+        let mut native = NativeDrag {
+            status: Arc::new(Mutex::new(DragStatus::Idle)),
+            files: HashSet::from([original.clone()]),
+        };
         let mut later = vec![original.clone()];
         native.filter_incoming(&mut later);
         assert_eq!(later, [original]);

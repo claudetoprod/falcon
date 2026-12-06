@@ -2027,6 +2027,7 @@ dependencies = [
  "blake3",
  "block2 0.6.2",
  "chrono",
+ "core-graphics 0.24.0",
  "drag",
  "eframe",
  "falcon-ai",
