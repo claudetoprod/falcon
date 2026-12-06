@@ -1,8 +1,8 @@
-//! PDFKit tests on small PDFs written here by hand (plain PDF syntax with
+//! Reader tests on small PDFs written here by hand (plain PDF syntax with
 //! the standard Helvetica font, so no other library is needed), plus a
 //! read-only check of a real PDF from the fixture library if one is there.
 
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::{Path, PathBuf};
 
@@ -339,6 +339,7 @@ fn works_on_a_spawned_thread() {
 
 /// Whether the file's contents are in iCloud only (opening it would start
 /// a download).
+#[cfg(target_os = "macos")]
 fn dataless(path: &Path) -> bool {
     use std::os::macos::fs::MetadataExt;
     std::fs::metadata(path)
@@ -348,6 +349,7 @@ fn dataless(path: &Path) -> bool {
 
 /// A real PDF from the fixture library, opened read-only. Skips when the
 /// fixture is absent or holds no local PDF.
+#[cfg(target_os = "macos")]
 #[test]
 fn reads_a_real_pdf_from_the_fixture() {
     let images = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/Assets.library/images");
@@ -377,42 +379,34 @@ fn reads_a_real_pdf_from_the_fixture() {
     assert_eq!(std::fs::metadata(&pdf).unwrap().modified().unwrap(), before);
 }
 
-/// A large real PDF from the Books library, opened read-only, only when
-/// its contents are already on disk (an iCloud-only file is skipped, never
-/// downloaded). Times the open and a render of a middle page.
+/// A large PDF supplied as a local test fixture.
 #[test]
-fn reads_a_downloaded_books_pdf() {
-    let Some(home) = std::env::var_os("HOME") else {
+fn reads_a_large_pdf_fixture() {
+    let pdf = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/large.pdf");
+    if !pdf.is_file() {
+        eprintln!("skipped: fixtures/large.pdf is absent");
         return;
-    };
-    let books = Path::new(&home).join("Library/Mobile Documents/iCloud~com~apple~iBooks/Documents");
-    let Ok(entries) = std::fs::read_dir(&books) else {
-        eprintln!("skipped: no Books library");
+    }
+    #[cfg(target_os = "macos")]
+    if dataless(&pdf) {
+        eprintln!("skipped: fixtures/large.pdf is not local");
         return;
-    };
-    let pdf = entries
-        .flatten()
-        .map(|e| e.path())
-        .find(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) && !dataless(p));
-    let Some(pdf) = pdf else {
-        eprintln!("skipped: no downloaded PDF in Books");
-        return;
-    };
+    }
     let start = std::time::Instant::now();
     let doc = Document::open(&pdf).unwrap();
     let opened = start.elapsed();
+    assert!(doc.page_count() > 0);
     let mid = doc.page_count() / 2;
-    let b = doc.render(mid, 2.0, 4096).unwrap();
+    let bitmap = doc.render(mid, 2.0, 4096).unwrap();
+    assert!(bitmap.width > 0 && bitmap.height > 0);
     eprintln!(
-        "{}: {} pages, opened in {opened:?}, page {} rendered {}×{} in {:?}",
-        pdf.display(),
+        "{} pages, opened in {opened:?}, page {} rendered {}×{} in {:?}",
         doc.page_count(),
         mid + 1,
-        b.width,
-        b.height,
+        bitmap.width,
+        bitmap.height,
         start.elapsed() - opened
     );
-    assert!(doc.page_count() > 0);
 }
 
 #[test]

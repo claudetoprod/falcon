@@ -1,39 +1,23 @@
-//! PDF documents for falcon's viewer, through the operating system's own
-//! PDF engine: PDFKit on macOS. The one third-party PDF library, lopdf (MIT),
-//! only reads a file's structure so that layers can be switched (`ocg`).
+//! PDF documents for Falcon’s shared reader on macOS and Linux.
 //!
-//! [`Document`] opens a file and hands out what a reader needs: page
-//! sizes, pages or parts of them rendered to RGBA pixels at any scale, each page's text,
-//! search hits, the text and rectangles of a drag selection, and the table
-//! of contents.
+//! [`Document`] uses PdfCraft to inspect a document, render pages and tiles,
+//! find text, and read navigation and layer data. The viewer keeps its document
+//! on a worker thread and sends the visible pages and search requests to it.
 //!
-//! A `Document` may be opened and used on any thread, but only on the
-//! thread that opened it (it is not `Send`). The viewer opens it on a
-//! worker thread so a slow or not-yet-downloaded file never blocks the UI.
-//!
-//! All coordinates in this API are **display points**: PDF points (1/72
-//! inch) with the origin at the top-left of the page as shown, after the
-//! page's own rotation. The private `geom` module converts to and from
-//! PDFKit's page space (origin bottom-left, unrotated).
-//!
-//! All Objective-C interop sits in the private `mac` module.
-// Code only macOS calls so far; macOS builds keep the full check.
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+//! Coordinates are PDF points (1/72 inch) measured from the top left of the
+//! displayed page after its crop and rotation.
 
-mod geom;
 mod tree;
 pub use tree::{LayerNode, OrderItem, layer_tree};
 
-#[cfg(target_os = "macos")]
-mod mac;
-#[cfg(target_os = "macos")]
-mod ocg;
-#[cfg(target_os = "macos")]
-pub use mac::{Document, open_for_print, print};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod reader;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub use reader::{Document, open_for_print, print};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod other;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub use other::{Document, open_for_print, print};
 
 /// An RGBA picture, 8 bits per channel, rows top to bottom, opaque.
@@ -84,7 +68,7 @@ pub struct SearchOptions {
     pub whole_words: bool,
 }
 
-/// Whether the match `start..start + len` (UTF-16 units, as PDFKit counts)
+/// Whether the match `start..start + len` (UTF-16 code units)
 /// in `text` stands as whole words: no letter, digit or underscore touches
 /// either end.
 pub fn is_whole_word(text: &[u16], start: usize, len: usize) -> bool {

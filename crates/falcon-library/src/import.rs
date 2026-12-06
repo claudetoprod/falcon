@@ -535,11 +535,9 @@ fn generate(item: &mut Item, raw: &Path, thumb: &Path) -> Option<Analysis> {
         };
     }
     if item.ext == "pdf"
-        && let Some(img) = thumbnail::pdf_preview(raw)
+        && let Some((img, (w, h))) = pdf_page(raw, Some(max))
     {
-        let (w, h) = (img.width(), img.height());
-        // Keep a narrow page within the renderer's size limit after resizing.
-        thumbnail::write_thumbnail(img, max.min(w.min(h)), thumb).ok()?;
+        thumbnail::write_encoded(&img, thumb).ok()?;
         item.width = w.into();
         item.height = h.into();
         item.no_thumbnail = None;
@@ -611,7 +609,7 @@ fn drawn_thumbnail(ext: &str, raw: &Path) -> Option<(DynamicImage, u32, u32)> {
     None
 }
 
-/// Formats falcon can't decode itself (PDF, video, PSD, AI, HEIC, RAW, ...)
+/// Formats falcon can't decode itself (video, PSD, AI, HEIC, RAW, ...)
 /// get a QuickLook render as their thumbnail, as Eagle renders them with its
 /// own viewers. Sizes come from Spotlight when it knows them, else from the
 /// render (Eagle likewise reports a PDF's render size); videos also get a
@@ -690,7 +688,7 @@ fn embedded_thumbnail(item: &mut Item, raw: &Path, thumb: &Path, max: u32) -> Op
         let size = raw_dimensions(&data, raw, (img.width(), img.height()));
         (img, size)
     } else if matches!(item.ext.as_str(), "ai" | "ait")
-        && let Some(page) = pdf_page(raw)
+        && let Some(page) = pdf_page(raw, None)
     {
         page
     } else if crate::binary_preview::handles(&item.ext) {
@@ -710,10 +708,10 @@ fn embedded_thumbnail(item: &mut Item, raw: &Path, thumb: &Path, max: u32) -> Op
     Some(Analysis::Thumbnail)
 }
 
-/// Page 1 of an Illustrator file saved PDF-compatible, drawn by PDFKit, with
-/// the page's size in points. `None` when the file is not a PDF inside (older
-/// files are PostScript) or PDFKit can't draw it.
-fn pdf_page(raw: &Path) -> Option<(DynamicImage, (u32, u32))> {
+/// Draw the first page of a PDF-compatible file. Illustrator records page
+/// points. PDF imports record a 1024-pixel preview and use the document
+/// short-side rule for the stored thumbnail, within the WebP side limit.
+fn pdf_page(raw: &Path, grid_short_side: Option<u32>) -> Option<(DynamicImage, (u32, u32))> {
     let mut head = Vec::new();
     fs::File::open(raw)
         .ok()?
@@ -724,22 +722,37 @@ fn pdf_page(raw: &Path) -> Option<(DynamicImage, (u32, u32))> {
         return None;
     }
     let doc = falcon_pdf::Document::open(raw).ok()?;
-    let bitmap = doc.thumbnail(0, thumbnail::QUICKLOOK_SIZE as usize).ok()?;
-    let (pw, ph) = doc
-        .page_size(0)
-        .unwrap_or((bitmap.width as f64, bitmap.height as f64));
-    let img = image::RgbaImage::from_raw(
-        u32::try_from(bitmap.width).ok()?,
-        u32::try_from(bitmap.height).ok()?,
-        bitmap.rgba,
-    )?;
-    Some((
-        DynamicImage::ImageRgba8(img),
-        (
+    let (pw, ph) = doc.page_size(0)?;
+    let limit = thumbnail::QUICKLOOK_SIZE as usize;
+    let scale = limit as f64 / pw.max(ph).max(1.0);
+    let (w, h) = falcon_pdf::render_size((pw, ph), scale, limit);
+    let preview = (w as u32, h as u32);
+    let (render, size) = if let Some(short) = grid_short_side {
+        let (w, h) = thumbnail::target_size(preview.0, preview.1, short);
+        let render = if w.max(h) <= thumbnail::MAX_WEBP_SIDE {
+            (w, h)
+        } else {
+            preview
+        };
+        (render, preview)
+    } else {
+        let points = (
             pw.round().clamp(1.0, 1e6) as u32,
             ph.round().clamp(1.0, 1e6) as u32,
-        ),
-    ))
+        );
+        (preview, points)
+    };
+    let area = falcon_pdf::Rect {
+        x: 0.0,
+        y: 0.0,
+        w: pw,
+        h: ph,
+    };
+    let bitmap = doc
+        .render_part(0, area, render.0 as usize, render.1 as usize)
+        .ok()?;
+    let img = image::RgbaImage::from_raw(render.0, render.1, bitmap.rgba)?;
+    Some((DynamicImage::ImageRgba8(img), size))
 }
 
 /// The displayed size of a RAW photo: the camera's own pixel size, turned by
@@ -1749,24 +1762,21 @@ mod tests {
         assert!(embedded_only("a.pages", &sketch).is_none());
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
-    fn poppler_previews_pdf_on_import_and_refresh() {
-        if let Err(e) = std::process::Command::new("pdftoppm").arg("-v").output() {
-            assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
-            return;
-        }
+    fn previews_pdf_on_import_and_refresh() {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("-Preview with spaces.pdf");
         let pdf = crate::templates::Template::Ai.bytes();
         fs::write(&source, &pdf).unwrap();
+        assert!(pdf_page(&source, Some(thumbnail::max_side("pdf"))).is_some());
         let mut lib = Library::create(dir.path().join("Preview.library")).unwrap();
         let id = lib.import_file(source, &ImportOptions::default()).unwrap();
         let item = lib.item(&id).unwrap();
         let original = item.original_path(lib.root());
         assert_eq!(fs::read(&original).unwrap(), pdf);
         assert_eq!(item.width, thumbnail::QUICKLOOK_SIZE as u64);
-        assert!(item.height > 0);
+        assert_eq!(item.height, 576);
         let preview = item.thumbnail_path(lib.root()).unwrap();
         let bytes = fs::read(&preview).unwrap();
         assert_eq!(
@@ -1780,7 +1790,10 @@ mod tests {
         assert_eq!(fs::read(&preview).unwrap(), bytes);
         assert_eq!(fs::read(&original).unwrap(), pdf);
 
-        fs::write(original, b"%PDF-1.7\ninvalid file\n").unwrap();
+        fs::write(&original, b"%PDF-1.7\ninvalid file\n").unwrap();
+        assert!(pdf_page(&original, Some(thumbnail::max_side("pdf"))).is_none());
+        // macOS can also try QuickLook. Keep this test independent of it.
+        #[cfg(target_os = "linux")]
         assert!(lib.refresh_thumbnail(&id).is_err());
         assert_eq!(fs::read(preview).unwrap(), bytes);
     }

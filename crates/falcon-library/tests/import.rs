@@ -350,28 +350,43 @@ fn emptying_the_trash_removes_files() {
     );
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
-fn quicklook_formats_get_thumbnails() {
+fn pdf_import_matches_the_fixture_dimensions() {
     let Some(src) = fixture() else { return };
     let tmp = tempfile::tempdir().unwrap();
-    let dest = tmp.path().join("QL.library");
+    let dest = tmp.path().join("PDF.library");
     Library::open(&src).unwrap().save_to(&dest).unwrap();
     let mut lib = Library::open(&dest).unwrap();
-    let eagle = lib.items().iter().find(|i| i.ext == "pdf").unwrap().clone();
-    let pdf = tmp.path().join("seal.pdf");
-    std::fs::copy(eagle.original_path(lib.root()), &pdf).unwrap();
+    let eagle = lib
+        .items()
+        .iter()
+        .filter(|i| i.ext == "pdf")
+        .min_by_key(|i| i.width.min(i.height))
+        .unwrap()
+        .clone();
+    let pdf = tmp.path().join("Fixture.pdf");
+    fs::copy(eagle.original_path(lib.root()), &pdf).unwrap();
 
     let id = lib.import_file(&pdf, &ImportOptions::default()).unwrap();
     let item = lib.item(&id).unwrap();
     let thumb = item.thumbnail_path(lib.root()).expect("thumbnail");
     let img = falcon_library::thumbnail::decode(&thumb).unwrap();
-    assert_eq!(img.width().min(img.height()), 480); // documents use the 480 limit
-    // QuickLook truncates the scaled side where Eagle rounds, so allow 1 px.
+    // The widest fixture PDF has a 1024×396 preview and a 1241×480
+    // stored thumbnail. Eagle scales to the 480-pixel short side.
+    let reference = eagle.thumbnail_path(lib.root()).unwrap();
+    let reference = falcon_library::thumbnail::decode(&reference).unwrap();
+    assert_eq!(
+        (img.width(), img.height()),
+        (reference.width(), reference.height()),
+    );
     assert_eq!(item.width.max(item.height), eagle.width.max(eagle.height));
     assert!(item.width.abs_diff(eagle.width) <= 1 && item.height.abs_diff(eagle.height) <= 1);
     assert!(!item.palettes.is_empty());
-    eprintln!("eagle {:?}\nours  {:?}", eagle.palettes, item.palettes);
+    assert_eq!(
+        fs::read(item.original_path(lib.root())).unwrap(),
+        fs::read(pdf).unwrap(),
+    );
 }
 
 /// A web archive is thumbnailed from its unpacked page: QuickLook has no

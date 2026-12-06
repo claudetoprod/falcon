@@ -23,6 +23,8 @@ use falcon_library::model::Item;
 use falcon_pdf::{Document, Hit, Link, LinkTarget, OutlineEntry, SearchOptions};
 
 mod layers;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod print_ui;
 
 use crate::app::App;
 use crate::icons as ic;
@@ -1168,6 +1170,8 @@ struct Open {
     layers: layers::LayerSwitches,
     /// Print was asked for this frame.
     print: bool,
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    print_dialog: Option<print_ui::Dialog>,
     /// The pages are drawn for the grayscale preview.
     gray: bool,
     /// A note for the app's toast (an attachment saved or not).
@@ -1217,6 +1221,8 @@ impl Open {
             properties: false,
             outline_shown: None,
             print: false,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            print_dialog: None,
             gray: false,
             layers: layers::LayerSwitches::default(),
             notice: None,
@@ -1654,6 +1660,17 @@ pub(crate) struct PdfState {
 }
 
 impl PdfState {
+    pub(crate) fn print_dialog_open(&self) -> bool {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            self.open.as_ref().is_some_and(|o| o.print_dialog.is_some())
+        }
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        {
+            false
+        }
+    }
+
     /// The remembered pages, the open document's included, to save.
     pub fn marks(&self) -> Vec<Mark> {
         let mut m = self.marks.clone();
@@ -1763,8 +1780,7 @@ impl App {
         }
     }
 
-    /// Draws the reader for a PDF item and returns true; false for anything
-    /// else (and off macOS, where the image viewer shows the preview).
+    /// Draw the document in the reader when the platform has a PDF backend.
     pub(crate) fn pdf_viewer(
         &mut self,
         parent: &mut Ui,
@@ -1773,7 +1789,7 @@ impl App {
         screen: Rect,
     ) -> bool {
         let ctx = &parent.ctx().clone();
-        if !cfg!(target_os = "macos") || !is_pdf(item) {
+        if !cfg!(any(target_os = "macos", target_os = "linux")) || !is_pdf(item) {
             return false;
         }
         self.pdf.ensure(ctx, lib, item);
@@ -1853,23 +1869,14 @@ impl App {
             if let Some(o) = self.pdf.open.as_mut().filter(|o| o.properties) {
                 properties_dialog(o, ctx, item);
             }
-            // PDFKit's print panel, on this (the main) thread; it is modal.
-            if let Some(o) = self.pdf.open.as_mut().filter(|o| o.print) {
-                o.print = false;
-                let title = o
-                    .info
-                    .pdf
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| item.name.clone());
-                if let Err(e) = falcon_pdf::print(
-                    &item.original_path(lib.root()),
-                    o.info.password.as_deref(),
-                    &title,
-                    o.layers.chosen(),
-                ) {
-                    self.flash(trf("Can't print: {error}", &[("error", &e)]));
-                }
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            if let Some(note) = self
+                .pdf
+                .open
+                .as_mut()
+                .and_then(|o| print_ui::show(o, ctx, lib, item))
+            {
+                self.flash(note);
             }
             crate::ui::viewer::audio::bar_name(ui, item, bar, name_x, right);
         }
@@ -2784,7 +2791,7 @@ pub fn page_size_text(w_pt: f32, h_pt: f32) -> String {
     }
 }
 
-/// The entries of pdf.js's Tools menu that Eagle keeps and PDFKit allows.
+/// The Eagle PDF tools available in Falcon's reader.
 fn tools_menu(o: &mut Open, ui: &mut Ui) {
     ui.set_min_width(220.0);
     let row = |ui: &mut Ui, label: &str, on: bool, key: &str| {

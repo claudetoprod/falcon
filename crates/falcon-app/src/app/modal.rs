@@ -14,6 +14,7 @@ impl App {
             || self.about.open
             || self.tips.open
             || self.quick.is_open()
+            || self.pdf.print_dialog_open()
             || self.item_rename.is_some()
             || self.pack_ask.is_some()
             || self.merge.is_some()

@@ -115,7 +115,7 @@ pub fn original_job(item: &Item, root: &std::path::Path, tile: usize) -> Option<
     })
 }
 
-/// The job asking QuickLook (PDFKit for a PDF-compatible AI) for the visible
+/// The job asking QuickLook (PdfCraft for a PDF-compatible AI) for the visible
 /// part of `item` at the zoom shown (see [`Loader::want_region`]), for the
 /// formats Eagle draws again natively when zoomed (`logic::hires_quicklook`). It shares its key with
 /// the full tier, as an SVG region does.
@@ -1111,7 +1111,7 @@ fn decode(
         && job.quicklook
     {
         if !is_psd(&job.path) {
-            // PDFKit's way out (a locked or damaged file) is QuickLook's.
+            // QuickLook is the fallback for a locked or damaged PDF-compatible file.
             return pdf_patch(&job.path, region)
                 .or_else(|| quicklook_patch(&job.path, region, rendered, lane));
         }
@@ -1682,8 +1682,7 @@ mod tests {
     }
 
     /// Far past QuickLook's cap: a PDF-compatible AI or AIT is drawn by
-    /// PDFKit for the part asked, and its edge stays sharp. No page render
-    /// is kept.
+    /// PdfCraft at the requested size. The region stays sharp.
     #[cfg(target_os = "macos")]
     #[test]
     fn pdf_compatible_ai_regions_are_sharp_past_the_cap() {
@@ -1763,7 +1762,7 @@ mod tests {
         }
     }
 
-    /// An AI file that isn't a PDF, and one PDFKit can't read, stay on the
+    /// An AI file that isn't a PDF, and one PdfCraft can't read, stay on the
     /// QuickLook path (here its kept render).
     #[test]
     fn other_ai_files_keep_quicklook() {

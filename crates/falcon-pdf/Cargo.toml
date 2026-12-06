@@ -1,19 +1,23 @@
 [package]
 name = "falcon-pdf"
-description = "PDF pages, text and search for falcon through PDFKit"
+description = "PDF rendering, navigation, search and printing for Falcon"
 license.workspace = true
 repository.workspace = true
 version.workspace = true
 edition.workspace = true
 
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-objc2-foundation = "0.3"
-objc2-pdf-kit = "0.3"
-objc2-core-foundation = "0.3"
-objc2-core-graphics = "0.3"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation"] }
-lopdf = { version = "0.46", default-features = false }
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+pdfcraft-render = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }
+pdfcraft-print = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }
+pdfcraft-cos = { git = "https://github.com/storytold/pdfcraft", rev = "1955e5635f37405e001a086eb00f06762d3296a7" }
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e", features = ["write-raster"] }
+pdf_lopdf = { package = "lopdf", version = "0.45", default-features = false, features = ["chrono"] }
+chrono = { version = "0.4", default-features = false }
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+icu_casemap = "2"
+tempfile = "3"
 
 [dev-dependencies]
+lopdf = { version = "0.46", default-features = false }
 tempfile = "3"

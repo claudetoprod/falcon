@@ -2,7 +2,7 @@
 //! square in the layer "Red" and a blue square in "Blue", in the forms
 //! real files come in, and checks the pixels after each switch.
 
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::{Path, PathBuf};
 
@@ -455,4 +455,222 @@ fn an_encrypted_file_prints_with_its_layers() {
         squares(&open_for_print(&path, Some("secret"), Some(&[false, true])).unwrap()),
         (WHITE, BLUE)
     );
+}
+
+fn two_encrypted_pages(permissions: Permissions) -> Vec<u8> {
+    use lopdf::{Object, Stream, dictionary};
+
+    let mut doc = lopdf::Document::load_mem(&plain()).unwrap();
+    let yellow = doc.add_object(Stream::new(
+        dictionary! {},
+        b"1 1 0 rg 0 0 400 200 re f".to_vec(),
+    ));
+    let second_page = doc.add_object(dictionary! {
+        "Type" => "Page",
+        "Parent" => Object::Reference((2, 0)),
+        "MediaBox" => vec![0.into(), 0.into(), 400.into(), 200.into()],
+        "Contents" => Object::Reference(yellow),
+    });
+    let pages = doc.get_object_mut((2, 0)).unwrap().as_dict_mut().unwrap();
+    pages.set(
+        "Kids",
+        vec![Object::Reference((3, 0)), Object::Reference(second_page)],
+    );
+    pages.set("Count", 2);
+    doc.trailer.set(
+        "ID",
+        Object::Array(vec![
+            Object::string_literal("0123456789abcdef"),
+            Object::string_literal("0123456789abcdef"),
+        ]),
+    );
+    let state = EncryptionState::try_from(EncryptionVersion::V2 {
+        document: &doc,
+        owner_password: "owner",
+        user_password: "secret",
+        key_length: 128,
+        permissions,
+    })
+    .unwrap();
+    doc.encrypt(&state).unwrap();
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    bytes
+}
+
+#[test]
+fn print_copy_uses_range_order_orientation_and_layer_choices() {
+    use falcon_pdf::print::{Destination, Options, Orientation, Pages, SizeMode, print};
+
+    let dir = tempfile::tempdir().unwrap();
+    let source_bytes = two_encrypted_pages(Permissions::all());
+    let source = write(dir.path(), &source_bytes);
+    let dest = dir.path().join("print.pdf");
+    let options = Options {
+        pages: Pages::Range("2, 1".into()),
+        paper: 0,
+        orientation: Orientation::Landscape,
+        size: SizeMode::Actual,
+    };
+    assert!(
+        print(
+            &source,
+            Some("wrong"),
+            "Test",
+            None,
+            &options,
+            Destination::Pdf(dest.clone())
+        )
+        .unwrap_err()
+        .needs_password()
+    );
+    assert!(!dest.exists());
+
+    print(
+        &source,
+        Some("secret"),
+        "Test",
+        Some(&[false, true]),
+        &options,
+        Destination::Pdf(dest.clone()),
+    )
+    .unwrap();
+    assert_eq!(std::fs::read(&source).unwrap(), source_bytes);
+    let printed = Document::open(&dest).unwrap();
+    assert_eq!(printed.page_count(), 2);
+    assert!(printed.page_sizes().iter().all(|(w, h)| w > h));
+    let first = printed.render(0, 1.0, 1000).unwrap();
+    let second = printed.render(1, 1.0, 1000).unwrap();
+    let first = first.rgba.as_chunks::<4>().0;
+    let second = second.rgba.as_chunks::<4>().0;
+    assert!(first.contains(&[255, 255, 0, 255]));
+    assert!(!first.contains(&BLUE));
+    assert!(second.contains(&BLUE));
+    assert!(!second.contains(&RED));
+}
+
+#[test]
+fn print_respects_permission_and_caps_the_raster_resolution() {
+    use falcon_pdf::print::{Destination, Options, Orientation, Pages, SizeMode, print};
+
+    let dir = tempfile::tempdir().unwrap();
+    let options = Options {
+        pages: Pages::Current(0),
+        paper: 0,
+        orientation: Orientation::Portrait,
+        size: SizeMode::Fit,
+    };
+    let dest = dir.path().join("print.pdf");
+    let source = write(dir.path(), &two_encrypted_pages(Permissions::empty()));
+    let error = print(
+        &source,
+        Some("secret"),
+        "Test",
+        None,
+        &options,
+        Destination::Pdf(dest.clone()),
+    )
+    .unwrap_err();
+    assert!(error.0.contains("does not allow printing"), "{error}");
+    assert!(!dest.exists());
+
+    let source = write(dir.path(), &two_encrypted_pages(Permissions::PRINTABLE));
+    print(
+        &source,
+        Some("secret"),
+        "Test",
+        Some(&[false, true]),
+        &options,
+        Destination::Pdf(dest.clone()),
+    )
+    .unwrap();
+    let output = lopdf::Document::load(&dest).unwrap();
+    let images: Vec<_> = output
+        .objects
+        .values()
+        .filter_map(|object| object.as_stream().ok())
+        .filter(|stream| {
+            stream
+                .dict
+                .get(b"Subtype")
+                .and_then(lopdf::Object::as_name)
+                .ok()
+                == Some(b"Image")
+        })
+        .collect();
+    assert_eq!(images.len(), 1);
+    let dimensions = |key| images[0].dict.get(key).unwrap().as_i64().unwrap();
+    assert!(dimensions(b"Width") <= 834 && dimensions(b"Height") <= 417);
+    let printed = Document::open(&dest).unwrap();
+    assert_eq!(printed.page_count(), 1);
+    let bitmap = printed.render(0, 1.0, 1000).unwrap();
+    let pixels = bitmap.rgba.as_chunks::<4>().0;
+    assert!(pixels.contains(&BLUE));
+    assert!(!pixels.contains(&RED));
+}
+
+#[test]
+fn cups_gets_one_selected_sheet_and_the_requested_copy_count() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
+
+    use falcon_pdf::print::{Destination, Options, Orientation, Pages, SizeMode, print};
+
+    // The child uses a private PATH, with one stub that records the job instead of printing it.
+    const TEST_DIR: &str = "FALCON_PRINT_CUPS_TEST_DIR";
+    if let Some(dir) = std::env::var_os(TEST_DIR) {
+        let source = Path::new(&dir).join("layers.pdf");
+        print(
+            &source,
+            Some("secret"),
+            "Test",
+            None,
+            &Options {
+                pages: Pages::Current(1),
+                paper: 0,
+                orientation: Orientation::Landscape,
+                size: SizeMode::Shrink,
+            },
+            Destination::Printer {
+                name: "TestQueue".into(),
+                copies: 3,
+            },
+        )
+        .unwrap();
+        return;
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    write(dir.path(), &two_encrypted_pages(Permissions::all()));
+    let lp = dir.path().join("lp");
+    std::fs::write(
+        &lp,
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$FALCON_PRINT_CUPS_TEST_DIR/args\"\n/bin/cat > \"$FALCON_PRINT_CUPS_TEST_DIR/job.pdf\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&lp, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let run = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "cups_gets_one_selected_sheet_and_the_requested_copy_count",
+        ])
+        .env(TEST_DIR, dir.path())
+        .env("PATH", dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stdout)
+    );
+    let args = std::fs::read_to_string(dir.path().join("args")).unwrap();
+    let args: Vec<_> = args.lines().collect();
+    assert!(args.windows(2).any(|args| args == ["-d", "TestQueue"]));
+    assert_eq!(args.iter().filter(|&&arg| arg == "-n").count(), 1);
+    assert!(args.windows(2).any(|args| args == ["-n", "3"]));
+    assert!(args.contains(&"orientation-requested=4"));
+    let job = Document::open(&dir.path().join("job.pdf")).unwrap();
+    assert_eq!(job.page_count(), 1);
+    let sheet = job.render(0, 1.0, 1000).unwrap();
+    assert!(sheet.rgba.as_chunks::<4>().0.contains(&[255, 255, 0, 255]));
 }

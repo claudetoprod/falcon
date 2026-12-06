@@ -779,8 +779,7 @@ pub(crate) struct Sharp {
 /// renders the page at the zoom shown and the part on screen is kept. A PSD
 /// with a merged image too large for tiles decodes that part from the file
 /// instead, and a PDF-compatible AI draws that part at the size shown with
-/// PDFKit (the worker reads which it is; `render` is for QuickLook, `size`
-/// for PDFKit).
+/// PdfCraft. The worker uses `render` for QuickLook and `size` for PdfCraft.
 pub(crate) fn ask_sharp(
     ui: &Ui,
     loader: &mut Loader,

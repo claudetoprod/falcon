@@ -1,7 +1,7 @@
 //! Drawing part of a page: it must land where the whole page's render has
 //! it, for a crop box and for every `/Rotate`.
 
-#![cfg(target_os = "macos")]
+#![cfg(any(target_os = "macos", target_os = "linux"))]
 
 use std::path::Path;
 

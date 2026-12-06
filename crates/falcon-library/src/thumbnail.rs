@@ -13,17 +13,6 @@ use std::time::{Duration, Instant};
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbaImage};
 
-#[cfg(target_os = "linux")]
-#[path = "thumbnail/poppler.rs"]
-mod platform;
-#[cfg(not(target_os = "linux"))]
-mod platform {
-    pub(crate) fn pdf_preview(_: &std::path::Path) -> Option<image::DynamicImage> {
-        None
-    }
-}
-pub(crate) use platform::pdf_preview;
-
 /// Short-side limit for ordinary images.
 pub const DEFAULT_MAX_SIDE: u32 = 320;
 /// An image up to this many pixels per side may be shown without a thumbnail.

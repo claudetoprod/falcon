@@ -1,5 +1,4 @@
-//! Platforms without PDFKit: opening fails cleanly, so the viewer shows
-//! the item's preview instead.
+//! PDF preview fallback for platforms outside the shared reader.
 
 use std::path::Path;
 
@@ -8,36 +7,38 @@ use crate::{
     SearchOptions, Selection,
 };
 
-/// Printing needs macOS's PDFKit.
+const READER_UNAVAILABLE: &str = "the PDF reader is available on macOS and Linux";
+
+/// PDF printing requires the shared reader.
 pub fn print(
     _path: &Path,
     _password: Option<&str>,
     _title: &str,
     _layers: Option<&[bool]>,
 ) -> Result<bool> {
-    Err(Error("printing needs macOS".into()))
+    Err(Error("PDF printing is available on macOS and Linux".into()))
 }
 
-/// Printing needs macOS's PDFKit.
+/// PDF printing requires the shared reader.
 pub fn open_for_print(
     _path: &Path,
     _password: Option<&str>,
     _layers: Option<&[bool]>,
 ) -> Result<Document> {
-    Err(Error("printing needs macOS".into()))
+    Err(Error("PDF printing is available on macOS and Linux".into()))
 }
 
-/// Never constructed off macOS.
+/// A placeholder for the preview fallback.
 pub struct Document {
     _private: (),
 }
 
 impl Document {
     pub fn open(_path: &Path) -> Result<Document> {
-        Err(Error("the PDF reader needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn open_with_password(_path: &Path, _password: Option<&str>) -> Result<Document> {
-        Err(Error("the PDF reader needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn info(&self) -> Info {
         Info::default()
@@ -55,13 +56,13 @@ impl Document {
         Vec::new()
     }
     pub fn render(&self, _i: usize, _scale: f64, _max_px: usize) -> Result<Bitmap> {
-        Err(Error("the PDF reader needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn render_part(&self, _i: usize, _part: Rect, _w: usize, _h: usize) -> Result<Bitmap> {
-        Err(Error("the PDF reader needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn thumbnail(&self, _i: usize, _max_px: usize) -> Result<Bitmap> {
-        Err(Error("the PDF reader needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn text(&self, _i: usize) -> String {
         String::new()
@@ -82,7 +83,7 @@ impl Document {
         Vec::new()
     }
     pub fn attachment_data(&self, _i: usize) -> Result<Vec<u8>> {
-        Err(Error("PDF needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
     pub fn layers(&self) -> Vec<Layer> {
         Vec::new()
@@ -91,6 +92,6 @@ impl Document {
         None
     }
     pub fn set_layers(&mut self, _visible: &[bool]) -> Result<()> {
-        Err(Error("PDF needs macOS".into()))
+        Err(Error(READER_UNAVAILABLE.into()))
     }
 }
