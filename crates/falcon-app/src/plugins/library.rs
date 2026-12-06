@@ -24,6 +24,7 @@ pub(super) enum Reply {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Navigation {
+    OpenAll { sort_recent: bool },
     OpenItem { id: String, new_window: bool },
     OpenFolder(String),
     OpenSmartFolder(String),
@@ -62,6 +63,20 @@ pub(super) fn dispatch(
     let second = args.get(1).unwrap_or(&Value::Null);
     let value = match method {
         "library.info" => view.info(),
+        "library.openAll" => {
+            let sort_recent = match first {
+                Value::Null => false,
+                Value::Object(options) if options.is_empty() => false,
+                Value::Object(options)
+                    if options.get("orderBy").is_some_and(|v| v == "importedAt")
+                        && options.get("sortIncrease").is_none_or(|v| v == true) =>
+                {
+                    true
+                }
+                _ => return Err("Expected the newest-first import order".into()),
+            };
+            return Ok(Reply::Navigate(Navigation::OpenAll { sort_recent }));
+        }
         "item.get" | "item.count" => view.items(
             library.items().iter(),
             query(first)?,
@@ -134,9 +149,9 @@ pub(super) fn dispatch(
             }
             json!(false)
         }
-        "folder.open" => {
+        "folder.open" | "smartFolder.open" => {
             let id = id(first)?;
-            if view.folder(id).is_some() {
+            if method == "folder.open" && view.folder(id).is_some() {
                 return Ok(Reply::Navigate(Navigation::OpenFolder(id.into())));
             }
             if organize::find(&library.smart_folders(), id).is_some() {

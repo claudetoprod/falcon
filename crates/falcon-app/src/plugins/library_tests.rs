@@ -180,6 +180,10 @@ fn navigation_requires_visible_ids_and_preserves_open_options() {
         Reply::Navigate(Navigation::OpenSmartFolder("smart".into()))
     );
     assert_eq!(
+        call(&lib, "smartFolder.open", json!(["smart"])),
+        Reply::Navigate(Navigation::OpenSmartFolder("smart".into()))
+    );
+    assert_eq!(
         call(&lib, "item.select", json!([["new", "old"]])),
         Reply::Navigate(Navigation::SelectItems(vec!["new".into(), "old".into()]))
     );
@@ -192,18 +196,55 @@ fn navigation_requires_visible_ids_and_preserves_open_options() {
         ("item.open", "trashed"),
         ("folder.open", "child"),
         ("folder.open", "missing"),
+        ("smartFolder.open", "public"),
+        ("smartFolder.open", "missing"),
     ] {
         assert_eq!(call(&lib, method, json!([id])), Reply::Value(json!(false)));
     }
     let unlocked = HashSet::from(["private".into()]);
-    for method in [
-        "library.info",
-        "item.get",
-        "item.getThumbnail",
-        "folder.open",
+    for (method, args) in [
+        ("library.info", json!([])),
+        ("item.get", json!([])),
+        ("item.getThumbnail", json!(["new"])),
+        ("folder.open", json!(["child"])),
+        ("smartFolder.open", json!(["smart"])),
+        ("library.openAll", json!([{"orderBy": "importedAt"}])),
     ] {
-        assert!(dispatch(Some(&lib), true, &unlocked, &[], method, &json!(["child"])).is_err());
-        assert!(dispatch(None, false, &unlocked, &[], method, &json!(["child"])).is_err());
+        assert!(dispatch(Some(&lib), true, &unlocked, &[], method, &args).is_err());
+        assert!(dispatch(None, false, &unlocked, &[], method, &args).is_err());
+    }
+}
+
+#[test]
+fn open_all_can_request_recent_import_order() {
+    let (_dir, lib) = fixture();
+    assert_eq!(
+        call(&lib, "library.openAll", json!([])),
+        Reply::Navigate(Navigation::OpenAll { sort_recent: false })
+    );
+    assert_eq!(
+        call(
+            &lib,
+            "library.openAll",
+            json!([{"orderBy": "importedAt", "sortIncrease": true}]),
+        ),
+        Reply::Navigate(Navigation::OpenAll { sort_recent: true })
+    );
+    for options in [
+        json!([{"orderBy": "filename"}]),
+        json!([{"orderBy": "importedAt", "sortIncrease": false}]),
+    ] {
+        assert!(
+            dispatch(
+                Some(&lib),
+                false,
+                &HashSet::new(),
+                &[],
+                "library.openAll",
+                &options
+            )
+            .is_err()
+        );
     }
 }
 

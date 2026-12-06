@@ -352,6 +352,14 @@ impl App {
 
     fn plugin_navigate(&mut self, lib: &Library, navigation: Navigation) -> bool {
         match navigation {
+            Navigation::OpenAll { sort_recent } => {
+                self.ws.viewer = None;
+                self.go(Scope::All);
+                if sort_recent {
+                    self.ws.sort = falcon_library::search::OrderBy::Import;
+                    self.ws.increase = true;
+                }
+            }
             Navigation::OpenItem {
                 id,
                 new_window: true,
