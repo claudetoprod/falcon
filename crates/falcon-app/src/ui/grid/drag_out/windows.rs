@@ -69,6 +69,12 @@ fn source_under_pointer(source: HWND) -> bool {
     }
 }
 
+pub(super) fn absolute_paths(files: Vec<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
+    // Use the same paths for OLE and the returned-file filter. Resolving a
+    // relative path does not open the file or change its drive letter.
+    files.into_iter().map(std::path::absolute).collect()
+}
+
 fn paths(files: Vec<PathBuf>) -> Result<Vec<Vec<u16>>, String> {
     if files.is_empty() {
         return Err("there are no files to drag".into());
@@ -76,8 +82,6 @@ fn paths(files: Vec<PathBuf>) -> Result<Vec<Vec<u16>>, String> {
     files
         .into_iter()
         .map(|path| {
-            // Make paths absolute without opening them or changing drive letters to UNC paths.
-            let path = std::path::absolute(path).map_err(|error| error.to_string())?;
             let mut wide: Vec<_> = path.as_os_str().encode_wide().collect();
             if wide.contains(&0) {
                 return Err("a file path contains a null character".into());
@@ -312,6 +316,17 @@ mod tests {
                 std::fs::canonicalize(expected).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn a_relative_library_uses_the_same_paths_for_export_and_return() {
+        let _ole = Ole::initialize().unwrap();
+        let relative = PathBuf::from(r"Assets.library\images\item.info\sample.png");
+        let files = absolute_paths(vec![relative.clone()]).unwrap();
+        assert!(files[0].is_absolute());
+        assert!(files[0].ends_with(&relative));
+        let data = drop_files(&paths(files.clone()).unwrap()).unwrap();
+        assert_eq!(read_drop_files(&data), files);
     }
 
     #[test]
