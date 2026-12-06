@@ -246,15 +246,37 @@ impl App {
             });
         }
         divider(ui);
-        let items: Vec<&Item> = self.ws.order.iter().filter_map(|id| lib.item(id)).collect();
-        let size: u64 = items.iter().map(|i| i.size).sum();
         if self.fold_heading(ui, Fold::Properties, tr("Properties")) {
             // A locked folder keeps its count and size to itself.
             let shut = folder
                 .as_ref()
                 .is_some_and(|f| crate::organize::is_shut(f, &self.ws.org.unlocked));
             if !shut {
-                prop(ui, tr("Items"), &items.len().to_string());
+                let mut tally = 0;
+                let mut size = 0u64;
+                let mut count = |item: &Item| {
+                    tally += 1;
+                    size = size.saturating_add(item.size);
+                };
+                if self.ws.scope == Scope::Home {
+                    let hidden = crate::organize::hidden_folders(
+                        &lib.metadata.folders,
+                        &self.ws.org.unlocked,
+                    );
+                    lib.items()
+                        .iter()
+                        .filter(|item| {
+                            !item.is_deleted && !crate::organize::in_hidden(item, &hidden)
+                        })
+                        .for_each(&mut count);
+                } else {
+                    self.ws
+                        .order
+                        .iter()
+                        .filter_map(|id| lib.item(id))
+                        .for_each(count);
+                }
+                prop(ui, tr("Items"), &tally.to_string());
                 prop(ui, tr("Size"), &logic::format_size(size));
             }
             if let Some(f) = &folder {

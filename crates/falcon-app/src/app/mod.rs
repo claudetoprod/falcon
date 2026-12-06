@@ -461,6 +461,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         crate::dialog_owner::remember(frame);
+        self.plugins.detect_inline_support(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
         // in the Dock and comes back when its icon is clicked. With the
         // Dock icon option off it leaves the Dock too while the menu bar
@@ -512,7 +513,9 @@ impl eframe::App for App {
         }
         self.quit_dialog(&ctx);
         if !ctx.input(|i| i.viewport().close_requested()) {
-            self.plugins_tick();
+            self.plugins_tick(frame);
+        } else {
+            self.plugins.hide_inline(&ctx);
         }
         // The web page sits over the viewer only in frames that asked for it.
         self.web.sync(&ctx, frame);
@@ -773,7 +776,7 @@ impl App {
                     if self.progress_bar(&mut pui, pb) {
                         grid_top = pb.bottom();
                     }
-                    if self.ws.show_filter {
+                    if self.ws.show_filter && self.ws.scope != logic::Scope::Home {
                         let fb = Rect::from_min_size(
                             Pos2::new(full.left(), bar.bottom()),
                             vec2(full.width(), 40.0),

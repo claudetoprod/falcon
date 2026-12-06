@@ -882,7 +882,9 @@ impl App {
 
     pub(crate) fn nav_rows(&mut self, ui: &mut Ui, cx: &SidebarCtx) {
         let n = cx.nav;
-        let entries: [(&str, &str, Scope, usize); 8] = [
+        let home = self.plugin_home_available();
+        let entries: [(&str, &str, Scope, usize); 9] = [
+            (ic::HOUSE, tr_key("Home"), Scope::Home, 0),
             (ic::IMAGES, tr_key("All"), Scope::All, n.all),
             (
                 ic::FOLDER_DASHED,
@@ -913,7 +915,7 @@ impl App {
             (ic::TRASH, tr_key("Trash"), Scope::Trash, n.trash),
         ];
         for (glyph, label, scope, count) in entries {
-            if !self.prefs.sidebar.shows(&scope) {
+            if (scope == Scope::Home && !home) || !self.prefs.sidebar.shows(&scope) {
                 continue;
             }
             let active = match (&scope, &self.ws.scope) {
@@ -938,7 +940,7 @@ impl App {
                     }
                 });
             }
-            if scope != Scope::Trash && scope != Scope::Recent {
+            if !matches!(scope, Scope::Home | Scope::Trash | Scope::Recent) {
                 // As in Eagle, the entries' menu picks which of them show;
                 // it stays open while you tick them. Trash and Recently Used
                 // have menus of their own.

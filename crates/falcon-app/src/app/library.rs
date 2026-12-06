@@ -149,7 +149,12 @@ impl App {
     /// the empty window). It starts with the shown library's sort and
     /// layout.
     pub(crate) fn add_workspace(&mut self, lib: Shared) {
-        let startup = self.startup_scope(&lock(&lib), Scope::All);
+        let fallback = if self.plugin_home_available() {
+            Scope::Home
+        } else {
+            Scope::All
+        };
+        let startup = self.startup_scope(&lock(&lib), fallback);
         let mut ws = Workspace::new(&self.ctx, Some(lib));
         ws.scope = startup;
         ws.sort = self.ws.sort;

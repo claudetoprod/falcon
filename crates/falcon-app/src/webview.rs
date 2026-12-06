@@ -87,7 +87,7 @@ pub fn covered(rect: Rect, modal: bool, overlays: impl IntoIterator<Item = Rect>
 }
 
 /// The areas egui draws above the central panel this frame.
-fn overlays(ctx: &egui::Context) -> (bool, Vec<Rect>) {
+pub(crate) fn overlays(ctx: &egui::Context) -> (bool, Vec<Rect>) {
     ctx.memory(|m| {
         let rects = m
             .areas()

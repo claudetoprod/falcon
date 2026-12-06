@@ -53,6 +53,9 @@ pub(crate) fn list_span(row: Rect) -> (f32, f32) {
 impl App {
     /// The scope's items in grid order, as indices into the library.
     pub(crate) fn scope_order(&mut self, lib: &Library) -> Vec<usize> {
+        if self.ws.scope == Scope::Home {
+            return Vec::new();
+        }
         let only: Option<HashSet<String>> = match &self.ws.scope {
             _ if self.ws.folders.combined() => self.combined_items(lib),
             Scope::Smart(id) => Some(
@@ -100,6 +103,11 @@ impl App {
     }
 
     pub(crate) fn grid(&mut self, ui: &mut Ui, lib: &Library) {
+        if self.ws.scope == Scope::Home {
+            self.ws.order.clear();
+            self.plugin_home_pane(ui);
+            return;
+        }
         let area = ui.max_rect();
         self.ws.cards.begin(ui.ctx().cumulative_frame_nr());
         // The grayscale preview grays the cards too, as Eagle's does.

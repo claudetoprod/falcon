@@ -1,9 +1,11 @@
+mod home;
+#[cfg(target_os = "linux")]
+mod inline_linux;
 mod library;
 mod registry;
 pub(crate) mod session;
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak, mpsc};
 
 use eframe::egui::{self, Pos2, Ui};
@@ -24,6 +26,7 @@ use crate::ui::widgets::icon_button;
 enum Action {
     Import,
     Open(String),
+    OpenWindow(String),
     Remove(String),
 }
 
@@ -47,6 +50,7 @@ pub(crate) struct State {
     windows: Vec<(String, Session)>,
     binding: Option<Binding>,
     generation: u64,
+    home: home::Home,
 }
 
 impl State {
@@ -59,8 +63,43 @@ impl State {
 
     pub(crate) fn close_all(&mut self) {
         self.windows.clear();
+        self.home.close();
         self.binding = None;
         self.toggle_menu = false;
+    }
+
+    pub(crate) fn detect_inline_support(&mut self, frame: &eframe::Frame) {
+        self.home.supported = home::supported(frame);
+    }
+
+    pub(crate) fn hide_inline(&mut self, ctx: &egui::Context) {
+        self.home.rect = None;
+        if let Some(pane) = &mut self.home.pane
+            && pane.show(None, ctx.theme() == egui::Theme::Dark).is_err()
+        {
+            self.home.close();
+        }
+    }
+
+    fn home_project(&mut self) -> Option<&Project> {
+        if !self.home.supported {
+            return None;
+        }
+        let registry = self
+            .registry
+            .get_or_insert_with(Registry::load)
+            .as_ref()
+            .ok()?;
+        let mut eligible = registry
+            .projects()
+            .iter()
+            .filter(|project| project.is_home());
+        if let Some(id) = &self.home.selected
+            && let Some(project) = eligible.clone().find(|project| project.manifest.id == *id)
+        {
+            return Some(project);
+        }
+        eligible.next()
     }
 
     pub(crate) fn close_gracefully(&mut self) {
@@ -98,6 +137,10 @@ impl State {
 }
 
 impl App {
+    pub(crate) fn plugin_home_available(&mut self) -> bool {
+        self.plugins.home_project().is_some()
+    }
+
     pub(crate) fn plugins_button(&mut self, ui: &mut Ui, center: Pos2) {
         let tip = self
             .shortcuts
@@ -107,6 +150,7 @@ impl App {
             egui::Popup::toggle_id(ui.ctx(), egui::Popup::default_response_id(&button));
         }
         egui::Popup::menu(&button).show(|ui| {
+            let inline_supported = self.plugins.home.supported;
             let projects = match self.plugins.registry() {
                 Ok(registry) => registry.projects(),
                 Err(error) => {
@@ -125,6 +169,15 @@ impl App {
                         action = Some(Action::Open(project.manifest.id.clone()));
                     }
                 }
+                if inline_supported && projects.iter().any(Project::is_home) {
+                    ui.menu_button(tr("Open in New Window"), |ui| {
+                        for project in projects.iter().filter(|project| project.is_home()) {
+                            if ui.button(&project.manifest.name).clicked() {
+                                action = Some(Action::OpenWindow(project.manifest.id.clone()));
+                            }
+                        }
+                    });
+                }
                 ui.separator();
                 ui.menu_button(tr("Remove Local Project"), |ui| {
                     for project in projects {
@@ -141,7 +194,7 @@ impl App {
         });
     }
 
-    pub(crate) fn plugins_tick(&mut self) {
+    pub(crate) fn plugins_tick(&mut self, frame: &eframe::Frame) {
         if self.lock.is_locked() {
             self.plugins.close_all();
             self.plugins.action = None;
@@ -149,6 +202,7 @@ impl App {
         }
         if self.quit.allowed {
             self.plugins.action = None;
+            self.plugins.home.close();
             return;
         }
 
@@ -156,11 +210,32 @@ impl App {
         match self.plugins.action.take() {
             Some(Action::Import) => self.import_local_plugin(),
             Some(Action::Remove(id)) => self.remove_local_plugin(&id),
-            Some(Action::Open(id)) => open = Some(id),
+            Some(Action::Open(id)) => {
+                if !self.select_home_project(&id) {
+                    open = Some(id);
+                }
+            }
+            Some(Action::OpenWindow(id)) => open = Some(id),
             None => {}
         }
-        if open.is_none() && self.plugins.windows.is_empty() {
+        if self.ws.scope == Scope::Home && !self.plugin_home_available() {
+            self.clear_plugin_home();
+        }
+        if !self.show_plugin_home() {
+            self.plugins.home.close();
+        }
+        if open.is_none() && self.plugins.windows.is_empty() && !self.show_plugin_home() {
             return;
+        }
+        let bounds = self.plugins.home.rect.take().and_then(|rect| {
+            if self.any_modal_open() {
+                None
+            } else {
+                home::bounds(&self.ctx, rect)
+            }
+        });
+        if bounds.is_none() {
+            self.plugins.hide_inline(&self.ctx);
         }
 
         let Some(shared) = self.ws.lib.clone() else {
@@ -185,6 +260,47 @@ impl App {
         {
             self.plugin_error(tr("Could not open plugin"), &error);
         }
+
+        self.poll_plugin_home(&lib, generation);
+        let start =
+            if self.show_plugin_home() && self.plugins.home.pane.is_none() && bounds.is_some() {
+                self.plugins
+                    .home_project()
+                    .map(|project| project.manifest.id.clone())
+                    .map(|id| {
+                        self.plugin_init(&id, &lib, generation)
+                            .map(|(name, init)| (id, name, init))
+                    })
+            } else {
+                None
+            };
+        drop(lib);
+        self.sync_plugin_home(frame, bounds, start);
+    }
+
+    fn select_home_project(&mut self, id: &str) -> bool {
+        if !self.plugins.home.supported
+            || !self.plugins.registry().is_ok_and(|registry| {
+                registry
+                    .projects()
+                    .iter()
+                    .any(|project| project.manifest.id == id && project.is_home())
+            })
+        {
+            return false;
+        }
+        if self
+            .plugins
+            .home_project()
+            .is_none_or(|project| project.manifest.id != id)
+        {
+            self.plugins.home.close();
+        }
+        self.plugins.home.selected = Some(id.to_string());
+        self.ws.viewer = None;
+        self.go(Scope::Home);
+        self.ctx.request_repaint();
+        true
     }
 
     fn import_local_plugin(&mut self) {
@@ -219,6 +335,10 @@ impl App {
                 if let Some(index) = self.plugins.windows.iter().position(|(key, _)| key == id) {
                     Session::finish([self.plugins.windows.remove(index).1]);
                 }
+                self.plugins.home.remove(id);
+                if !self.plugin_home_available() {
+                    self.clear_plugin_home();
+                }
                 self.flash(tr("Local plugin project removed"));
                 self.ctx.request_repaint();
             }
@@ -239,26 +359,28 @@ impl App {
             self.plugins.windows.remove(index);
         }
 
+        let (name, init) = self.plugin_init(id, lib, generation)?;
+        let session = Session::spawn(name, init, &self.ctx).map_err(|e| e.to_string())?;
+        self.plugins.windows.push((id.to_string(), session));
+        Ok(())
+    }
+
+    fn plugin_init(
+        &mut self,
+        id: &str,
+        lib: &Library,
+        generation: u64,
+    ) -> Result<(String, HostMessage), String> {
         let registry = self.plugins.registry()?;
         let registered = registry
             .projects()
             .iter()
             .find(|p| p.manifest.id == id)
             .ok_or_else(|| tr("This local plugin project is no longer registered").to_string())?;
-        let Project { root, manifest } = Project::read(&registered.root)?;
-        if root != registered.root {
-            return Err(
-                tr("The plugin folder changed. Remove the project and import it again.").into(),
-            );
-        }
-        if manifest.id != id {
-            return Err(
-                tr("The plugin ID changed. Remove the project and import it again.").into(),
-            );
-        }
+        let Project { root, manifest, .. } = registered.reload()?;
         let window = &manifest.main;
         let config = WindowConfig {
-            entry: PathBuf::from(&window.url),
+            entry: std::path::PathBuf::from(&window.url),
             title: manifest.name.clone(),
             width: window.width,
             height: window.height,
@@ -275,9 +397,7 @@ impl App {
             storage_dir,
             manifest: serde_json::to_value(&manifest).map_err(|error| error.to_string())?,
         };
-        let session = Session::spawn(manifest.name, init, &self.ctx).map_err(|e| e.to_string())?;
-        self.plugins.windows.push((id.to_string(), session));
-        Ok(())
+        Ok((manifest.name, init))
     }
 
     fn poll_plugin(&mut self, session: &mut Session, lib: &Library, generation: u64) -> bool {
@@ -297,7 +417,7 @@ impl App {
                     args,
                 })) => {
                     let result = if requested == generation {
-                        self.plugin_call(lib, &method, &args)
+                        self.plugin_call(lib, &method, &args, false)
                     } else {
                         Err(tr("The active library changed").into())
                     };
@@ -331,7 +451,13 @@ impl App {
         true
     }
 
-    fn plugin_call(&mut self, lib: &Library, method: &str, args: &Value) -> Result<Value, String> {
+    fn plugin_call(
+        &mut self,
+        lib: &Library,
+        method: &str,
+        args: &Value,
+        inline: bool,
+    ) -> Result<Value, String> {
         match dispatch(
             Some(lib),
             self.lock.is_locked(),
@@ -342,24 +468,16 @@ impl App {
         )? {
             Reply::Value(value) => Ok(value),
             Reply::Navigate(navigation) => {
-                if self.any_modal_open() {
+                if self.any_modal_open() || (inline && egui::Popup::is_any_open(&self.ctx)) {
                     return Err(tr("Close the open Falcon dialog first").into());
                 }
-                Ok(Value::Bool(self.plugin_navigate(lib, navigation)))
+                Ok(Value::Bool(self.plugin_navigate(lib, navigation, inline)))
             }
         }
     }
 
-    fn plugin_navigate(&mut self, lib: &Library, navigation: Navigation) -> bool {
+    fn plugin_navigate(&mut self, lib: &Library, navigation: Navigation, inline: bool) -> bool {
         match navigation {
-            Navigation::OpenAll { sort_recent } => {
-                self.ws.viewer = None;
-                self.go(Scope::All);
-                if sort_recent {
-                    self.ws.sort = falcon_library::search::OrderBy::Import;
-                    self.ws.increase = true;
-                }
-            }
             Navigation::OpenItem {
                 id,
                 new_window: true,
@@ -377,7 +495,12 @@ impl App {
                 id,
                 new_window: false,
             } => {
-                self.open_item_location(&id, None);
+                if inline {
+                    self.ws.selected = vec![id.clone()];
+                    self.ws.viewer = Some(id);
+                } else {
+                    self.open_item_location(&id, None);
+                }
             }
             Navigation::OpenFolder(id) => {
                 self.ws.viewer = None;
@@ -393,8 +516,20 @@ impl App {
                 self.ws.scroll_to = self.ws.anchor.clone();
                 self.ws.selected = ids;
             }
+            Navigation::OpenAll { sort_recent } => {
+                self.ws.viewer = None;
+                self.go(Scope::All);
+                if sort_recent {
+                    self.ws.sort = falcon_library::search::OrderBy::Import;
+                    self.ws.increase = true;
+                }
+            }
         }
-        self.show_falcon(&self.ctx.clone(), false);
+        if inline {
+            self.ctx.request_repaint();
+        } else {
+            self.show_falcon(&self.ctx.clone(), false);
+        }
         true
     }
 

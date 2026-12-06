@@ -49,6 +49,7 @@ impl App {
                     Pos2::new(full.center().x, full.bottom() - 30.0)
                 };
                 let r = Rect::from_center_size(at, vec2(w, h));
+                self.keep_plugin_home_above(r);
                 ui.painter()
                     .rect_filled(r, CornerRadius::same(8), p.row_selected);
                 let mut x = r.left() + 12.0;

@@ -38,6 +38,9 @@ impl App {
         // takes a fresh look at Recently Used.
         self.ws.folders.clear();
         self.recent_shown = None;
+        if scope == Scope::Home {
+            self.ws.viewer = None;
+        }
         if scope == self.ws.scope {
             return;
         }

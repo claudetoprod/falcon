@@ -126,7 +126,10 @@ impl App {
 
     /// Whether this view can show AI results: not the tag or duplicates pages.
     pub(crate) fn ai_view_allowed(&self) -> bool {
-        !matches!(self.ws.scope, Scope::AllTags | Scope::Duplicates)
+        !matches!(
+            self.ws.scope,
+            Scope::Home | Scope::AllTags | Scope::Duplicates
+        )
     }
 
     /// Opens Preferences on the AI Search pane.

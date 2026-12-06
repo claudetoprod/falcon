@@ -48,6 +48,8 @@ pub fn sidebar_step(
 /// Which sidebar entry is active.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Scope {
+    /// The main pane contributed by a registered Home plugin.
+    Home,
     #[default]
     All,
     Uncategorized,
@@ -73,6 +75,7 @@ impl Scope {
     /// Title shown in the toolbar and inspector.
     pub fn title(&self, roots: &[Folder]) -> String {
         match self {
+            Scope::Home => tr("Home").into(),
             Scope::All => tr("All").into(),
             Scope::Uncategorized => tr("Uncategorized").into(),
             Scope::Untagged => tr("Untagged").into(),
@@ -218,6 +221,7 @@ pub fn tag_counts(items: &[Item]) -> Vec<(String, usize)> {
 
 fn in_scope(item: &Item, scope: &Scope, index: &search::FolderIndex) -> bool {
     match scope {
+        Scope::Home => false,
         Scope::Trash => item.is_deleted,
         // Recently Used lists what was opened, trashed items too, as in
         // Eagle; the caller's `only` set holds the list.

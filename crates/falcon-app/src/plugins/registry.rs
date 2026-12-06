@@ -7,10 +7,14 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::locale::tr;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(super) struct Project {
     pub root: PathBuf,
     pub manifest: Manifest,
+    #[serde(skip)]
+    source_valid: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -132,7 +136,38 @@ impl Project {
             })
             .collect::<Vec<_>>()
             .join("/");
-        Ok(Self { root, manifest })
+        Ok(Self {
+            root,
+            manifest,
+            source_valid: true,
+        })
+    }
+
+    /// Revalidates the source of an existing registration before use.
+    pub fn reload(&self) -> Result<Self, String> {
+        let project = Self::read(&self.root)?;
+        if project.root != self.root {
+            return Err(
+                tr("The plugin folder changed. Remove the project and import it again.").into(),
+            );
+        }
+        if project.manifest.id != self.manifest.id {
+            return Err(
+                tr("The plugin ID changed. Remove the project and import it again.").into(),
+            );
+        }
+        Ok(project)
+    }
+
+    pub fn is_home(&self) -> bool {
+        self.source_valid
+            && self
+                .manifest
+                .other
+                .get("falcon")
+                .and_then(|v| v.get("placement"))
+                .and_then(Value::as_str)
+                == Some("home")
     }
 }
 
@@ -166,7 +201,9 @@ impl Registry {
             // Keep a missing or moved project visible so its owner can remove it.
             match fs::File::open(&path).and_then(|f| Ok(serde_json::from_reader::<_, Project>(f)?))
             {
-                Ok(p) if registry.record_path(&p.manifest.id) == path => registry.projects.push(p),
+                Ok(p) if registry.record_path(&p.manifest.id) == path => {
+                    registry.projects.push(p.reload().unwrap_or(p));
+                }
                 _ => crate::errlog::error(&format!(
                     "Invalid plugin registration: {}",
                     path.display()
@@ -288,6 +325,34 @@ mod tests {
             project(tmp.path(), "demo", entry);
             assert!(Project::read(tmp.path()).is_err());
         }
+    }
+
+    #[test]
+    fn an_existing_registration_uses_its_current_valid_home_placement() {
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("plugin");
+        let state = tmp.path().join("state");
+        project(&source, "example", serde_json::json!({"url":"index.html"}));
+        let mut registry = Registry::from_dir(state.clone()).unwrap();
+        registry.import(&source).unwrap();
+        assert!(!registry.projects()[0].is_home());
+
+        let registration = registry.record_path("example");
+        let saved = fs::read(&registration).unwrap();
+        let manifest_path = source.join("manifest.json");
+        let mut manifest: Value =
+            serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
+        manifest["falcon"] = serde_json::json!({"placement":"home"});
+        fs::write(&manifest_path, manifest.to_string()).unwrap();
+        let reloaded = Registry::from_dir(state.clone()).unwrap();
+        assert!(reloaded.projects()[0].is_home());
+        assert_eq!(fs::read(&registration).unwrap(), saved);
+
+        manifest["id"] = serde_json::json!("replacement");
+        fs::write(&manifest_path, manifest.to_string()).unwrap();
+        let rejected = Registry::from_dir(state).unwrap();
+        assert_eq!(rejected.projects()[0].manifest.id, "example");
+        assert!(!rejected.projects()[0].is_home());
     }
 
     #[cfg(unix)]

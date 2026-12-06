@@ -636,9 +636,15 @@ Use the puzzle button in the library toolbar, or press **P** in the library grid
 
 Authors can distribute community plugins in their own repositories or as ZIP files. Extract the ZIP or clone the repository before import. To update a plugin, close its window, replace its files in the same folder, and open it again.
 
-Dashboard is an optional plugin with its own source project. Import its `dashboard` folder and select **Dashboard**. The window shows recent imports, pinned folders, and folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules.
+### Home Dashboard
 
-Falcon checks library and folder locks before it returns records or thumbnails. The plugin window closes when you switch libraries, lock Falcon, or restrict access to a folder. Reopen the plugin from the toolbar to use it with the active library. Falcon supports local HTML window plugins that use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
+Dashboard is an optional plugin with its own source project. Import its `dashboard` folder. On a supported desktop, **Home** appears above **All** in the sidebar. Select **Home** or **Dashboard** in the Plugins menu to open the dashboard in the center pane. The sidebar, toolbar, and inspector remain available. Use **Plugins → Open in New Window → Dashboard** for a separate window.
+
+The dashboard shows recent imports, pinned folders, and folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules. A native Wayland session can open Dashboard from the Plugins menu in a separate window.
+
+Use **Preferences → General → Startup Destination** to choose **Home Dashboard**, **All Assets**, **Last Opened Location**, or **Specific Folder**. Falcon remembers the last location for each library. If the chosen location is unavailable, Falcon opens Home when available, or All. Restart Falcon after you update an installed Dashboard project to see its Home entry.
+
+Falcon checks library and folder locks before it returns records or thumbnails. The plugin session closes when you switch libraries, lock Falcon, or restrict access to a folder. Falcon opens a fresh session when the active library shows Home. Local HTML plugins use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
 
 ## Saving
 

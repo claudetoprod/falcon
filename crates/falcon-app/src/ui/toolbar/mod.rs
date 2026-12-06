@@ -23,7 +23,7 @@ use crate::ui::widgets::{galley, icon, icon_button, window_drag};
 /// a filter narrows the view, except on the All Tags page (whose search
 /// filters tags, not items), as in Eagle.
 fn shows_results(scope: &Scope, query: &str, filtered: bool) -> bool {
-    *scope != Scope::AllTags && (filtered || !query.trim().is_empty())
+    !matches!(scope, Scope::Home | Scope::AllTags) && (filtered || !query.trim().is_empty())
 }
 
 impl App {
@@ -119,6 +119,10 @@ impl App {
         );
         self.search_field(ui, search);
         let mut ix = search.left() - 20.0;
+        if self.ws.scope == Scope::Home {
+            self.plugins_button(ui, Pos2::new(ix, cy));
+            return;
+        }
         let own = self.own_sort(lib);
         let filter = icon_button(ui, Pos2::new(ix, cy), ic::FUNNEL, 18.0, true, tr("Filter"));
         ix -= 26.0;
@@ -455,6 +459,13 @@ impl App {
             .search_debounce
             .poll(resp.changed(), submitted, ui.input(|i| i.time))
         {
+            SearchPoll::Apply if self.ws.scope == Scope::Home => {
+                let query = self.ws.search_typed.clone();
+                if !query.trim().is_empty() {
+                    self.go(Scope::All);
+                    self.ws.set_query(query);
+                }
+            }
             SearchPoll::Apply if self.ws.ai.mode && self.ai_view_allowed() => {
                 let text = self.ws.search_typed.clone();
                 self.ai_text_search(&text);

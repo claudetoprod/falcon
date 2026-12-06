@@ -139,6 +139,15 @@ impl App {
 
     /// The command line's starting view, on the library shown.
     fn apply_launch(&mut self, launch: Launch) {
+        if self.ws.scope == crate::logic::Scope::Home
+            && (!launch.items.is_empty()
+                || !launch.links.is_empty()
+                || !launch.import.is_empty()
+                || launch.search.is_some()
+                || launch.color.is_some())
+        {
+            self.ws.scope = crate::logic::Scope::All;
+        }
         if !launch.import.is_empty() {
             self.import(launch.import);
         }

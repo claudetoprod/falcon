@@ -40,6 +40,7 @@ pub const PENCIL: &str = "\u{E3AE}";
 pub const PLUS: &str = "\u{E3D4}";
 pub const PUSH_PIN: &str = "\u{E3E2}";
 pub const PUZZLE_PIECE: &str = "\u{E596}";
+pub const HOUSE: &str = "\u{E2C2}";
 pub const SHUFFLE: &str = "\u{E422}";
 pub const SIDEBAR_SIMPLE: &str = "\u{EC24}";
 pub const SPARKLE: &str = "\u{E6A2}";

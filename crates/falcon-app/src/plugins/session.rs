@@ -42,8 +42,30 @@ impl Session {
     }
 
     pub(super) fn spawn(name: String, init: HostMessage, ctx: &egui::Context) -> io::Result<Self> {
+        let ctx = ctx.clone();
+        Self::spawn_with_command(name, init, window_command()?, move || ctx.request_repaint())
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn spawn_inline(
+        init: HostMessage,
+        xid: std::os::raw::c_ulong,
+        wake: impl Fn() + Send + 'static,
+    ) -> io::Result<Self> {
+        let mut command = window_command()?;
+        command.args(["--inline-x11", &xid.to_string()]);
+        command.env("GDK_BACKEND", "x11");
+        Self::spawn_with_command(String::new(), init, command, wake)
+    }
+
+    fn spawn_with_command(
+        name: String,
+        init: HostMessage,
+        mut command: Command,
+        wake: impl Fn() + Send + 'static,
+    ) -> io::Result<Self> {
         let initial_frame = host_frame(&init)?;
-        let mut child = window_command()?
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
@@ -84,7 +106,6 @@ impl Session {
                     }
                 }
             })?;
-        let ctx = ctx.clone();
         std::thread::Builder::new()
             .name("falcon-plugin-input".into())
             .spawn(move || {
@@ -110,13 +131,13 @@ impl Session {
                     if from_child.send(message).is_err() {
                         return;
                     }
-                    ctx.request_repaint();
+                    wake();
                     if failed {
                         break;
                     }
                 }
                 drop(from_child);
-                ctx.request_repaint();
+                wake();
             })?;
         Ok(session)
     }
