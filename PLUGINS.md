@@ -10,6 +10,8 @@ Search by Image is a separate, optional project. Use a Falcon build with image h
 
 Falcon opens the chooser for one eligible image in the item menu. The plugin prepares the image locally and opens the provider in your default browser when you select its action. The provider receives the image when you paste or upload it on the provider's page.
 
+An Ubuntu 24.04 X11 test covered local project import, the item menu, image copy, image save, and cancellation. The copied and saved pixels matched the source fixture. A test opener checked the Bing and Google URLs. The test did not open a provider site or submit an image.
+
 | Provider | Chooser action | Browser action |
 | --- | --- | --- |
 | Bing Visual Search, TinEye, SauceNAO | Copy Image and Open Browser | Paste the image into the provider's image search page. |
