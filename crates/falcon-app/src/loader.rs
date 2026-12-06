@@ -66,10 +66,18 @@ pub fn drag_job(item: &Item, root: &std::path::Path, use_thumbnail: bool) -> Opt
         return None;
     }
     let ext = item.ext.to_ascii_lowercase();
+    // Keep HDR originals on the normal image viewer's decode path.
+    if original && falcon_library::hdr::is_hdr(&ext) {
+        return None;
+    }
     let raw = original && falcon_library::exif::is_raw(&ext);
-    let hdr = original && falcon_library::hdr::is_hdr(&ext);
     Some(Job {
-        key: (item.id.clone(), Tier::Drag),
+        // Share thumbnail results and failures with the grid. A corrupt
+        // thumbnail must leave the original eligible for a Drag decode.
+        key: (
+            item.id.clone(),
+            if original { Tier::Drag } else { Tier::Grid },
+        ),
         path,
         svg: original && ext == "svg",
         // A placeholder is enough when the lightweight decoders find no image.
@@ -78,7 +86,7 @@ pub fn drag_job(item: &Item, root: &std::path::Path, use_thumbnail: bool) -> Opt
         region: None,
         raw,
         page: 0,
-        hdr,
+        hdr: false,
         deferred: false,
     })
 }
@@ -910,6 +918,7 @@ impl Loader {
             return;
         }
         self.gray = on;
+        self.drag_previews.clear();
         self.shared
             .gray
             .store(on, std::sync::atomic::Ordering::Relaxed);
@@ -1813,6 +1822,51 @@ mod tests {
             loader.poll(&ctx);
             loader.drag_preview(&item.id).is_some()
         });
+    }
+
+    #[test]
+    fn a_drag_can_use_the_original_after_the_thumbnail_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = special_item(dir.path(), "svg", true);
+        std::fs::write(item.original_path(dir.path()), r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>"#).unwrap();
+        let ctx = Context::default();
+        let mut loader = Loader::with_workers(&ctx, 1);
+
+        loader.want(vec![drag_job(&item, dir.path(), true).unwrap()]);
+        until("the invalid thumbnail fails", || {
+            loader.poll(&ctx);
+            loader.has_failed(&item.id, Tier::Grid)
+        });
+        assert!(!loader.has_failed(&item.id, Tier::Drag));
+        loader.want(vec![drag_job(&item, dir.path(), false).unwrap()]);
+        until("the original picture is cached", || {
+            loader.poll(&ctx);
+            loader.drag_preview(&item.id).is_some()
+        });
+        assert_eq!(
+            loader.drag_preview(&item.id).unwrap().get_pixel(8, 8).0,
+            [255, 0, 0, 255]
+        );
+
+        loader.set_grayscale(true);
+        assert!(loader.drag_preview(&item.id).is_none());
+        loader.want(vec![drag_job(&item, dir.path(), false).unwrap()]);
+        until("the grayscale original picture is cached", || {
+            loader.poll(&ctx);
+            loader.drag_preview(&item.id).is_some()
+        });
+        let [r, g, b, a] = loader.drag_preview(&item.id).unwrap().get_pixel(8, 8).0;
+        assert_eq!((r, g, a), (b, b, 255));
+        loader.set_grayscale(true);
+        assert!(loader.drag_preview(&item.id).is_some());
+    }
+
+    #[test]
+    fn a_drag_uses_an_hdr_thumbnail_without_decoding_the_original() {
+        let dir = tempfile::tempdir().unwrap();
+        let item = special_item(dir.path(), "hdr", true);
+        assert!(drag_job(&item, dir.path(), false).is_none());
+        assert_eq!(drag_job(&item, dir.path(), true).unwrap().key.1, Tier::Grid);
     }
 
     #[test]
