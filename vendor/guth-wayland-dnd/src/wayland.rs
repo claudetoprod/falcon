@@ -1482,8 +1482,18 @@ impl PointerHandler for State {
                     }
                 }
                 PointerEventKind::Release { button, .. } if *button == BTN_LEFT => {
-                    if let Some(seat) = self.seats.get_mut(&id) {
+                    let source = self.seats.get_mut(&id).and_then(|seat| {
                         seat.primary_down = false;
+                        let device = seat.device.as_ref()?.inner().id();
+                        self.drag
+                            .as_ref()
+                            .filter(|drag| drag.device == device)
+                            .map(|drag| drag.source.inner().clone())
+                    });
+                    // The compositor consumes this release if it took the
+                    // grab. An ordinary release can follow a rejected start.
+                    if let Some(source) = source {
+                        self.end_drag(&source, false);
                     }
                     self.discard_armed_drag();
                 }
