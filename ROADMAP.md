@@ -6,6 +6,22 @@ Falcon is early alpha. This page summarises what is done, what is left and what 
 - [FORMATS.md](FORMATS.md): every file format falcon handles, compared with Eagle's set.
 - [PLUGINS.md](PLUGINS.md): the local plugin interface and the parts of Eagle's platform that Falcon supports.
 
+## Three-Platform Beta
+
+Falcon reaches its first beta when one version passes the same daily library workflow on Apple Silicon macOS, Windows 11 x86-64, and Ubuntu 24.04 x86-64. A person can use Falcon alone. Eagle is needed only for the compatibility check on macOS and Windows.
+
+| Acceptance check | Required result on each system |
+| --- | --- |
+| Installation | Install a package built from the candidate commit on a clean test account. Launch it without developer tools, create a library, and reopen an existing library. |
+| Library work | Import files and a folder. Create and rename folders, move items, edit tags and ratings, search, filter, use Trash, and restore an item. Quit and reopen. Check that edits persist. |
+| Preview and export | View and zoom a common image, read and search a multi-page PDF, and play a bundled-codec media sample. Export the original through Falcon. Copy a multiple selection to the system file manager. Compare the exported bytes with the source files. |
+| Library safety | Interrupt a write and retry. Open a damaged or unsupported sample. Falcon must keep the library usable, report failures, and preserve original files. Check for lost edits, extra records, or damaged metadata. |
+| Portability | Transfer a disposable library between all three systems. Check the files, tags, ratings, and folder assignments after each transfer. Open the edited copy in Eagle on macOS and Windows. |
+
+The release record identifies the common commit, package hashes, systems tested, and results. Ubuntu needs one tested installation path for the beta. Test the file manager on X11 and Wayland if the release claims both. Record the macOS version and the signature status of each package. The public Mac handoff also requires Developer ID signing and notarization.
+
+Stop feature development when all three packages pass these checks with no known crash, hang, data loss, or defect that blocks a required step. Tag that commit for the beta and hand off the packages, results, and known limitations. Until then, prioritize fixes that unblock a check. The full Eagle feature map, additional formats, and a larger plugin system remain later work. Dashboard and Search by Image stay optional.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
