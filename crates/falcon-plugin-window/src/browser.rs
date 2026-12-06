@@ -91,7 +91,7 @@ impl BrowserStart {
                 script: include_str!("bridge.js").replace("FALCON_PLUGIN_WINDOW_CONFIG", &source),
                 bridge: Bridge { entry, token },
             },
-            config,
+            config: *config,
             storage,
             storage_warning,
             generation,

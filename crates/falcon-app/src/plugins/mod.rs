@@ -485,7 +485,7 @@ impl App {
         std::fs::create_dir_all(&storage_dir).map_err(|error| error.to_string())?;
         let message = HostMessage::Init {
             root,
-            config,
+            config: Box::new(config),
             generation,
             library: if image_handoff.is_some() {
                 Value::Null

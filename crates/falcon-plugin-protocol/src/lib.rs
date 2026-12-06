@@ -44,7 +44,7 @@ pub enum HostMessage {
     Init {
         root: PathBuf,
         storage_dir: PathBuf,
-        config: WindowConfig,
+        config: Box<WindowConfig>,
         manifest: Value,
         generation: u64,
         library: Value,
