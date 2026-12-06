@@ -516,14 +516,8 @@ struct State {
     latest_seat: Option<ObjectId>,
     surface: WlSurface,
     queue_handle: QueueHandle<Self>,
-    /// Our outgoing drag, URI list, plain-text paths, and source paths.
-    drag: Option<(
-        DragSource,
-        Arc<Vec<u8>>,
-        Arc<Vec<u8>>,
-        Arc<Vec<PathBuf>>,
-        Option<Arc<Vec<u8>>>,
-    )>,
+    /// Our outgoing drag and the data device for its seat.
+    drag: Option<OutgoingDrag>,
     /// The compositor-selected action for the outgoing drag.
     drag_action: DndAction,
     outgoing_drag_action: Option<crate::DropAction>,
@@ -544,7 +538,7 @@ struct State {
     hover_preview_read: Option<crate::pipe_receive::ReadTransfer>,
     preview_transfers: crate::pipe_receive::ReceivePool,
     /// Current offer used for incoming motion updates.
-    hover_offer: Option<DragOffer>,
+    hover_offer: Option<HoveredOffer>,
     /// Whether the app's current hover target can safely complete a Move.
     incoming_move_allowed: bool,
     incoming_preferred_action: crate::DropAction,
@@ -591,9 +585,24 @@ fn completion_action(
     }
 }
 
+struct OutgoingDrag {
+    source: DragSource,
+    device: ObjectId,
+    uri_list: Arc<Vec<u8>>,
+    text: Arc<Vec<u8>>,
+    paths: Arc<Vec<PathBuf>>,
+    portal_transfer: Option<Arc<Vec<u8>>>,
+}
+
+struct HoveredOffer {
+    offer: DragOffer,
+    local: bool,
+}
+
 struct IncomingDrop {
     id: u64,
     offer: DragOffer,
+    local: bool,
     _read: crate::pipe_receive::ReadTransfer,
 }
 
@@ -687,13 +696,14 @@ impl State {
         if let Some(icon) = &drag_icon {
             icon.surface.commit();
         }
-        self.drag = Some((
+        self.drag = Some(OutgoingDrag {
             source,
-            pending.uri_list,
-            pending.text,
-            pending.paths,
-            pending.portal_transfer,
-        ));
+            device: device.inner().id(),
+            uri_list: pending.uri_list,
+            text: pending.text,
+            paths: pending.paths,
+            portal_transfer: pending.portal_transfer,
+        });
         self.drag_action = DndAction::None;
         self.drag_transfers = crate::pipe_transfer::DragTransfers::default();
         self.drag_icon = drag_icon;
@@ -809,9 +819,9 @@ impl State {
     fn update_incoming_policy(&mut self, allowed: bool, preferred: crate::DropAction) {
         self.incoming_move_allowed = allowed;
         self.incoming_preferred_action = preferred;
-        if let Some(offer) = self.hover_offer.as_ref() {
-            let (actions, preferred) = incoming_actions(allowed, preferred, self.drag.is_some());
-            offer.set_actions(actions, preferred);
+        if let Some(hover) = self.hover_offer.as_ref() {
+            let (actions, preferred) = incoming_actions(allowed, preferred, hover.local);
+            hover.offer.set_actions(actions, preferred);
         }
     }
 
@@ -978,7 +988,7 @@ impl State {
                 if self.dropped.as_ref().is_none_or(|drop| drop.id != id) {
                     return;
                 }
-                let IncomingDrop { offer, .. } = self.dropped.take().unwrap();
+                let IncomingDrop { offer, local, .. } = self.dropped.take().unwrap();
                 let paths = match result.and_then(|data| crate::uri_list::decode_local_files(&data))
                 {
                     Ok(paths) if !paths.is_empty() => paths,
@@ -1040,6 +1050,7 @@ impl State {
                     x: x as f32,
                     y: y as f32,
                     paths,
+                    local,
                     action,
                     completion_id,
                     actions,
@@ -1599,13 +1610,22 @@ impl DataDeviceHandler for State {
             return;
         }
         offer.accept_mime_type(offer.serial, Some(MIME.into()));
+        // Each seat has one active drag. When our source owns this device,
+        // its offer stays local even if the drag ends before its data arrives.
+        let local = self
+            .drag
+            .as_ref()
+            .is_some_and(|drag| drag.device == device.id());
         let (actions, preferred) = incoming_actions(
             self.incoming_move_allowed,
             self.incoming_preferred_action,
-            self.drag.is_some(),
+            local,
         );
         offer.set_actions(actions, preferred);
-        self.hover_offer = Some(offer.clone());
+        self.hover_offer = Some(HoveredOffer {
+            offer: offer.clone(),
+            local,
+        });
         self.hovering = true;
         self.emit(DndEvent::Hovered {
             x: x as f32,
@@ -1663,7 +1683,10 @@ impl DataDeviceHandler for State {
         };
         let selected_action = self.action;
         self.action = DndAction::None;
-        self.hover_offer = None;
+        let local = self
+            .hover_offer
+            .take()
+            .is_some_and(|hover| hover.local && hover.offer.inner() == offer.inner());
         if let Some(previous) = self.dropped.take() {
             previous.offer.destroy();
         }
@@ -1700,6 +1723,7 @@ impl DataDeviceHandler for State {
                 self.dropped = Some(IncomingDrop {
                     id,
                     offer,
+                    local,
                     _read: read,
                 })
             }
@@ -1764,7 +1788,7 @@ impl DataOfferHandler for State {
         if self
             .hover_offer
             .as_ref()
-            .is_some_and(|current| current.inner() == offer.inner())
+            .is_some_and(|current| current.offer.inner() == offer.inner())
         {
             self.action = action;
             self.emit(DndEvent::IncomingAction {
@@ -1790,7 +1814,7 @@ impl DataSourceHandler for State {
         if self
             .drag
             .as_ref()
-            .is_some_and(|(drag, _, _, _, _)| drag.inner() == source)
+            .is_some_and(|drag| drag.source.inner() == source)
         {
             self.drag_transfers.accept(mime.as_deref());
         }
@@ -1804,15 +1828,15 @@ impl DataSourceHandler for State {
         mime: String,
         pipe: WritePipe,
     ) {
-        let data = if let Some((_, uri_list, text, _, portal_transfer)) = self
+        let data = if let Some(drag) = self
             .drag
             .as_ref()
-            .filter(|(drag, _, _, _, _)| drag.inner() == source)
+            .filter(|drag| drag.source.inner() == source)
         {
             match mime.as_str() {
-                MIME => Some(uri_list.clone()),
-                MIME_TEXT_UTF8 | MIME_TEXT => Some(text.clone()),
-                MIME_PORTAL_FILE_TRANSFER => portal_transfer.clone(),
+                MIME => Some(drag.uri_list.clone()),
+                MIME_TEXT_UTF8 | MIME_TEXT => Some(drag.text.clone()),
+                MIME_PORTAL_FILE_TRANSFER => drag.portal_transfer.clone(),
                 _ => None,
             }
         } else {
@@ -1832,7 +1856,7 @@ impl DataSourceHandler for State {
             if self
                 .drag
                 .as_ref()
-                .is_some_and(|(drag, _, _, _, _)| drag.inner() == source)
+                .is_some_and(|drag| drag.source.inner() == source)
             {
                 self.drag_transfers.record(&mime, receipt);
             }
@@ -1860,7 +1884,7 @@ impl DataSourceHandler for State {
         if self
             .drag
             .as_ref()
-            .is_some_and(|(drag, _, _, _, _)| drag.inner() == source)
+            .is_some_and(|drag| drag.source.inner() == source)
         {
             self.drag_action = action;
         }
@@ -1872,7 +1896,7 @@ impl State {
         if self
             .drag
             .as_ref()
-            .is_some_and(|(drag, _, _, _, _)| drag.inner() == source)
+            .is_some_and(|drag| drag.source.inner() == source)
         {
             let moved_paths = if completed
                 && self.drag_action == DndAction::Move
@@ -1880,7 +1904,7 @@ impl State {
             {
                 self.drag
                     .take()
-                    .map(|(_, _, _, paths, _)| paths.as_ref().clone())
+                    .map(|drag| drag.paths.as_ref().clone())
                     .unwrap_or_default()
             } else {
                 self.drag = None;

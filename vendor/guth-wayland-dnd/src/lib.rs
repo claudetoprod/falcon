@@ -84,6 +84,8 @@ pub enum DndEvent {
         y: f32,
         /// The local files of the drop, in the order of the source's URI list. Never empty.
         paths: Vec<PathBuf>,
+        /// The offer came from this connection's drag on the same seat.
+        local: bool,
         /// The compositor's action; Ask requires choosing a final Copy or Move.
         action: DropAction,
         /// Present for Move and Ask; finish only after the chosen operation succeeds.
