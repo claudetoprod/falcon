@@ -51,15 +51,18 @@ pub(super) fn supported(frame: &eframe::Frame) -> bool {
 }
 
 pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDrop> {
-    if !is_wayland(frame) {
+    if ctx.viewport_id() != egui::ViewportId::ROOT || !is_wayland(frame) {
         return Vec::new();
     }
     let (finished, drops) = DRIVER.with_borrow_mut(|driver| {
         if matches!(driver, Driver::Unattached) {
-            // The root frame stays live until eframe calls App::on_exit, which
-            // calls shutdown and joins the worker before the display is dropped.
             let wake = ctx.clone();
-            *driver = FileDnd::attach(frame, move || wake.request_repaint())
+            // SAFETY: These handles are from eframe's Linux root window, which
+            // Falcon keeps for the life of the app. eframe calls on_exit
+            // before teardown and drops App before its windows on unwind.
+            // Both paths join the worker, and Falcon keeps no other clones.
+            let dnd = unsafe { FileDnd::attach(frame, move || wake.request_repaint()) };
+            *driver = dnd
                 .map(|dnd| {
                     dnd.set_outgoing_drag_action(Some(DropAction::Copy));
                     Driver::Attached(Session {

@@ -212,8 +212,12 @@ impl FileDnd {
     /// Attach to a live window. `wake` runs on a worker thread whenever an
     /// event is ready, typically to request a repaint.
     ///
-    /// The window must outlive the returned value.
-    pub fn attach(
+    /// # Safety
+    ///
+    /// The Wayland display and surface must belong to the same connection.
+    /// Both must remain valid until the last clone of the result is dropped
+    /// and the worker stops.
+    pub unsafe fn attach(
         window: &(impl raw_window_handle::HasWindowHandle + raw_window_handle::HasDisplayHandle),
         wake: impl Fn() + Send + 'static,
     ) -> Option<Self> {

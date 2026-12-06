@@ -439,6 +439,14 @@ pub(crate) fn lock(s: &Shared) -> std::sync::MutexGuard<'_, Library> {
     s.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+#[cfg(target_os = "linux")]
+impl Drop for App {
+    fn drop(&mut self) {
+        // Also join the Wayland worker if eframe unwinds before on_exit.
+        crate::ui::grid::drag_out::shutdown();
+    }
+}
+
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_state(storage);
