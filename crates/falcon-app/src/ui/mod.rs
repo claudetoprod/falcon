@@ -15,6 +15,7 @@ pub(crate) mod grid;
 pub(crate) mod inspector;
 pub(crate) mod menus;
 pub(crate) mod organize;
+pub(crate) mod plugin_drag;
 pub(crate) mod sidebar;
 pub(crate) mod toast;
 pub(crate) mod toolbar;

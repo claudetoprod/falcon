@@ -197,7 +197,29 @@ impl App {
                     args,
                 } => {
                     let result = if requested != generation {
+                        crate::ui::plugin_drag::cancel(&self.ctx);
                         Err(tr("The active library changed").into())
+                    } else if [
+                        "falcon.dragStart",
+                        "falcon.dragMove",
+                        "falcon.dragEnd",
+                        "falcon.dragCancel",
+                    ]
+                    .contains(&method.as_str())
+                    {
+                        if let Some(bounds) = pane.bounds {
+                            crate::ui::plugin_drag::handle(
+                                &self.ctx,
+                                lib,
+                                &self.ws.org.unlocked,
+                                [bounds.x, bounds.y],
+                                &method,
+                                &args,
+                            )
+                        } else {
+                            crate::ui::plugin_drag::cancel(&self.ctx);
+                            Err("The Home view is hidden".into())
+                        }
                     } else if ["falcon.itemMenu", "falcon.activateItem"].contains(&method.as_str())
                     {
                         self.plugin_home_item_gesture(lib, &pane, &method, &args)
@@ -314,6 +336,7 @@ impl App {
     }
 
     fn plugin_home_failed(&mut self, plugin: &str, error: &str) {
+        crate::ui::plugin_drag::cancel(&self.ctx);
         self.plugins.home.close();
         self.go(Scope::All);
         self.plugin_error(plugin, error);

@@ -714,6 +714,7 @@ impl App {
                 .show(ui, |ui| self.sidebar(ui, lib));
             self.sidebar_width = shown.response.rect.width();
         }
+        crate::ui::plugin_drag::finish_frame(&self.ctx);
         if show_inspector {
             let shown = egui::Panel::right("inspector")
                 .default_size(self.inspector_width)

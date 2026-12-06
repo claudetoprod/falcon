@@ -41,8 +41,12 @@ pub(crate) struct SidebarCtx<'a> {
 
 /// Outlines a sidebar row while grid items are dragged over it (folders
 /// dragged in the tree get insertion lines instead, see `ui/organize.rs`).
-pub(crate) fn drop_highlight(ui: &Ui, resp: &Response, depth: usize) {
-    if resp.dnd_hover_payload::<DragItems>().is_some() {
+pub(crate) fn drop_highlight(ui: &Ui, resp: &Response, depth: usize, inline: bool) {
+    if resp.dnd_hover_payload::<DragItems>().is_some()
+        || (inline
+            && crate::ui::plugin_drag::over(ui.ctx(), resp.rect.intersect(ui.clip_rect()))
+                .is_some())
+    {
         let r = resp.rect;
         let bg = Rect::from_min_max(
             Pos2::new(r.left() + icon_x(depth) - 14.0, r.top() + 0.5),
@@ -741,9 +745,17 @@ impl App {
                         };
                         self.quick_drop(ui, lib, &resp, id);
                         if kind == "folder" {
-                            drop_highlight(ui, &resp, 0);
+                            drop_highlight(ui, &resp, 0, true);
                             if let Some(d) = resp.dnd_release_payload::<DragItems>() {
                                 self.drop_items_on_folder(ui, lib, &d.0, id);
+                            }
+                            if let Some(ids) = crate::ui::plugin_drag::take_drop(
+                                ui.ctx(),
+                                lib,
+                                &self.ws.org.unlocked,
+                                resp.rect.intersect(ui.clip_rect()),
+                            ) {
+                                self.drop_items_on_folder(ui, lib, &ids, id);
                             }
                         }
                         if resp.clicked() {
@@ -972,7 +984,7 @@ impl App {
                         self.ws.confirm = Some(Confirm::EmptyTrash);
                     }
                 });
-                drop_highlight(ui, &resp, 0);
+                drop_highlight(ui, &resp, 0, false);
                 if let Some(d) = resp.dnd_release_payload::<DragItems>() {
                     self.ws.actions.push(Action::Trash(d.0.clone(), true));
                 }
@@ -1080,9 +1092,17 @@ impl App {
                 ids: self.ws.folders.sel.dragged(&f.id),
             });
         }
-        drop_highlight(ui, &resp, depth);
+        drop_highlight(ui, &resp, depth, true);
         if let Some(d) = resp.dnd_release_payload::<DragItems>() {
             self.drop_items_on_folder(ui, lib, &d.0, &f.id);
+        }
+        if let Some(ids) = crate::ui::plugin_drag::take_drop(
+            ui.ctx(),
+            lib,
+            &self.ws.org.unlocked,
+            resp.rect.intersect(ui.clip_rect()),
+        ) {
+            self.drop_items_on_folder(ui, lib, &ids, &f.id);
         }
         self.folder_drop(ui, lib, &resp, f, depth);
         let pinned = cx.quick.contains(&f.id);

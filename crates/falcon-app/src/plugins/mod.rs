@@ -195,6 +195,9 @@ impl App {
     }
 
     pub(crate) fn plugins_tick(&mut self, frame: &eframe::Frame) {
+        if self.lock.is_locked() || !self.show_plugin_home() {
+            crate::ui::plugin_drag::cancel(&self.ctx);
+        }
         if self.lock.is_locked() {
             self.plugins.close_all();
             self.plugins.action = None;
@@ -235,6 +238,7 @@ impl App {
             }
         });
         if bounds.is_none() {
+            crate::ui::plugin_drag::cancel(&self.ctx);
             self.plugins.hide_inline(&self.ctx);
         }
 
