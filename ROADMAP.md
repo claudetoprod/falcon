@@ -98,6 +98,12 @@ Falcon exchanged files with Nautilus on X11. The two exported files and the impo
 
 The same seven-item library traveled from Mac to Windows to Ubuntu and back to Mac. Each system used its native `c838aa6b` CLI to open the library and add a nested folder. The seven originals, item IDs, original tags, ratings, assignments, and Trash state matched throughout. Mac and Windows both reopened the returned library with five folders. Eagle 4.0.0 on Mac displayed all three new folder levels and the original item details. The return archive SHA-256 was `30178cad946390f71d2a520d05fb1ac8137b38024592de2031e008fd46821e27`. The Windows Eagle check remains open.
 
+### Ubuntu Package Runtime Dependencies (2026-12-06)
+
+On a clean Ubuntu 24.04 amd64 installation, `c838aa6b` lacked an X11 library that was already on the development ThinkPad. Commit `7d9f8b6a` adds `libxkbcommon-x11-0`, `libxcursor1`, and `libxi6` to the Debian package dependencies. It changes only the Linux package script and release notes. All 31 entries in the installed payload match the previous package by contents, type, mode, and ownership. The main executable SHA-256 is `8fd64559feebbd61703851e5b2fff69f3a49f4e0a44dabfe21e7882aa08a55a0`.
+
+The corrected `.deb` SHA-256 is `10a71bd7292d77e5ca263f4cc174399873e6f156368978522430a94d85764b90`. Default APT installation and installation without recommended packages passed in separate clean Ubuntu 24.04 amd64 environments under emulation on Apple Silicon. A new standard user launched a visible window in each. The minimal test supplied Xvfb and a working Mesa graphics stack. The physical Ubuntu ThinkPad verified the file and folder workflows with the identical app payload. The rebuilt AppImage SHA-256 is `68945973c94988dae2a07726eb05a83a8ccb9d7ca2f098303b9ec56a1c8b375c`. Its FUSE mount on the ThinkPad contained the same executable.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
@@ -105,7 +111,7 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
 | Apple Silicon Mac | The `c838aa6b` DMG passed the daily workflow, Finder export, and Eagle edit and reopen on macOS 27. | Complete the shared three-system handoff. Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
-| Ubuntu 24.04 x86-64 | The `ec1d7e65` `.deb` passed packaged PDF page and search checks, media playback, and Dashboard checks. Its `.deb` and AppImage passed artifact checks. The `f120acc` `.deb` passed PDF print-to-file in Xvfb. | Clean-system installation, AppImage FUSE, wider glibc support, and other Linux gaps listed below |
+| Ubuntu 24.04 x86-64 | Clean APT install and launch passed for `7d9f8b6a`. The same executable passed daily use, native recovery, X11 and Wayland transfers, and the library exchange on the ThinkPad. The AppImage mounted through FUSE. | Complete the shared handoff. Other distributions and older glibc versions need separate tests before release claims. |
 | Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Exercise the installed desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
 
 These results use separate development commits and do not describe one release candidate. These development builds have no public release. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
