@@ -107,7 +107,9 @@ impl App {
         } else if let Some((w, h)) = self.image.psd.size(&id) {
             tf.size(w as f32, h as f32)
         } else if item.width > 0 && item.height > 0 {
-            tf.size(item.width as f32, item.height as f32)
+            let decoded = tex.as_ref().map(|t| [t.size_vec2().x, t.size_vec2().y]);
+            let [w, h] = logic::visual_photo_size(item, decoded);
+            tf.size(w, h)
         } else {
             tex.as_ref().map_or(Vec2::splat(512.0), |t| {
                 tf.size(t.size_vec2().x, t.size_vec2().y)

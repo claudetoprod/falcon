@@ -658,19 +658,14 @@ impl App {
         let w = ui.available_width();
 
         // Preview.
-        let aspect = if item.width > 0 && item.height > 0 {
-            item.height as f32 / item.width as f32
-        } else {
-            1.0
-        };
+        let tex = self.ws.loader.get(&item.id, Tier::Preview).cloned();
+        let decoded = tex.as_ref().map(|t| [t.size_vec2().x, t.size_vec2().y]);
+        let [visual_w, visual_h] = logic::visual_photo_size(&item, decoded);
+        let aspect = visual_h / visual_w;
         let ph = (w * aspect).clamp(80.0, 260.0);
         let (prect, presp) = ui.allocate_exact_size(vec2(w, ph), Sense::click());
-        if let Some(tex) = self.ws.loader.get(&item.id, Tier::Preview) {
-            let ts = if item.width > 0 {
-                vec2(item.width as f32, item.height as f32)
-            } else {
-                tex.size_vec2()
-            };
+        if let Some(tex) = tex {
+            let ts = vec2(visual_w, visual_h);
             let scale = (prect.width() / ts.x).min(prect.height() / ts.y).min(1.0);
             let r = Rect::from_center_size(prect.center(), ts * scale);
             egui::Image::new((tex.id(), r.size()))
@@ -895,11 +890,18 @@ impl App {
                 changed = Some(it);
             }
             if item.width > 0 {
-                prop(
-                    ui,
-                    tr("Dimensions"),
-                    &format!("{} × {}", item.width, item.height),
-                );
+                let decoded = self
+                    .ws
+                    .loader
+                    .peek_size(&item.id, Tier::Preview)
+                    .or_else(|| self.ws.loader.peek_size(&item.id, Tier::Grid));
+                let [w, h] = logic::visual_photo_size(&item, decoded);
+                let (w, h) = if w == item.height as f32 && h == item.width as f32 {
+                    (item.height, item.width)
+                } else {
+                    (item.width, item.height)
+                };
+                prop(ui, tr("Dimensions"), &format!("{w} × {h}"));
             }
             if let Some(reason) = self.image.psd.fallback_reason(&item.id) {
                 prop(ui, tr("Render"), &reason);

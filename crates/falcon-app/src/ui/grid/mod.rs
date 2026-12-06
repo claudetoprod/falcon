@@ -150,11 +150,9 @@ impl App {
         let aspects: Vec<f32> = items
             .iter()
             .map(|i| {
-                if i.width > 0 && i.height > 0 {
-                    i.width as f32 / i.height as f32
-                } else {
-                    1.0
-                }
+                let decoded = self.ws.loader.peek_size(&i.id, Tier::Grid);
+                let [w, h] = logic::visual_photo_size(i, decoded);
+                w / h
             })
             .collect();
         let caption = logic::caption_height(layout, &self.display);
@@ -497,11 +495,9 @@ impl App {
             .or_else(|| self.ws.loader.get(&item.id, Tier::Grid).cloned())
         {
             Some(tex) => {
-                let natural = if item.width > 0 && item.height > 0 {
-                    vec2(item.width as f32, item.height as f32)
-                } else {
-                    tex.size_vec2()
-                };
+                let [w, h] =
+                    logic::visual_photo_size(item, Some([tex.size_vec2().x, tex.size_vec2().y]));
+                let natural = vec2(w, h);
                 let scale = (rect.width() / natural.x).min(rect.height() / natural.y);
                 // Eagle's object-fit: scale-down never enlarges a small image.
                 let scale = if fill { scale } else { scale.min(1.0) };
@@ -824,11 +820,12 @@ impl App {
             return;
         };
         let grid = self.ws.loader.get(&item.id, Tier::Grid).cloned();
-        let natural = match (item.width, item.height, &grid) {
-            (w, h, _) if w > 0 && h > 0 => vec2(w as f32, h as f32),
-            (_, _, Some(t)) => t.size_vec2(),
-            _ => return,
-        };
+        if (item.width == 0 || item.height == 0) && grid.is_none() {
+            return;
+        }
+        let decoded = grid.as_ref().map(|t| [t.size_vec2().x, t.size_vec2().y]);
+        let [w, h] = logic::visual_photo_size(item, decoded);
+        let natural = vec2(w, h);
         let window = ctx.content_rect();
         let rect = hover::preview_rect(card, natural, window, f32::INFINITY);
         // GIFs and animated WebPs play in the preview.

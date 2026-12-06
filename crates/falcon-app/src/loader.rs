@@ -586,6 +586,8 @@ pub struct Loader {
     shared: Arc<Shared>,
     rx: std::sync::mpsc::Receiver<Decoded>,
     caches: HashMap<Tier, LruCache<String, TextureHandle>>,
+    /// Grid dimensions survive texture eviction so item geometry stays stable.
+    grid_sizes: HashMap<String, [f32; 2]>,
     pending: HashSet<Key>,
     failed: HashSet<Key>,
     /// The viewed item's full-resolution original, at most one at a time.
@@ -652,6 +654,7 @@ impl Loader {
             shared,
             rx,
             caches,
+            grid_sizes: HashMap::new(),
             pending: HashSet::new(),
             failed: HashSet::new(),
             original: None,
@@ -721,6 +724,10 @@ impl Loader {
                         self.options(d.key.1),
                     );
                     self.stale.remove(&d.key);
+                    if d.key.1 == Tier::Grid {
+                        let size = tex.size_vec2();
+                        self.grid_sizes.insert(d.key.0.clone(), [size.x, size.y]);
+                    }
                     self.caches.get_mut(&d.key.1).unwrap().put(d.key.0, tex);
                 }
                 Some(Pixels::Tiled { size, tiles }) => {
@@ -945,6 +952,18 @@ impl Loader {
         self.caches.get_mut(&tier).unwrap().get(id)
     }
 
+    /// Reads cached dimensions without changing the texture's LRU position.
+    pub fn peek_size(&self, id: &str, tier: Tier) -> Option<[f32; 2]> {
+        if tier == Tier::Grid {
+            self.grid_sizes.get(id).copied()
+        } else {
+            self.caches.get(&tier)?.peek(id).map(|texture| {
+                let size = texture.size_vec2();
+                [size.x, size.y]
+            })
+        }
+    }
+
     pub fn has_failed(&self, id: &str, tier: Tier) -> bool {
         self.failed.contains(&(id.to_string(), tier))
     }
@@ -1020,6 +1039,7 @@ impl Loader {
     pub fn forget(&mut self, id: &str) {
         self.forgets += 1;
         self.forgotten.insert(id.to_string(), self.forgets);
+        self.grid_sizes.remove(id);
         self.stale.retain(|k| k.0 != id);
         for (tier, c) in &mut self.caches {
             c.pop(id);
@@ -1892,6 +1912,27 @@ mod tests {
             hdr: false,
             deferred: false,
         }
+    }
+
+    #[test]
+    fn grid_dimensions_survive_texture_eviction_and_clear_on_forget() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_png(dir.path(), 30, 40);
+        let ctx = Context::default();
+        let mut loader = Loader::with_runner(&ctx, 1, Arc::new(thumbnail::quicklook_until));
+        let mut job = preview_job("photo", path);
+        job.key.1 = Tier::Grid;
+        loader.want(vec![job]);
+        until("the grid texture arrives", || {
+            loader.poll(&ctx);
+            loader.peek_size("photo", Tier::Grid).is_some()
+        });
+        let size = loader.peek_size("photo", Tier::Grid).unwrap();
+        assert!(size[1] > size[0]);
+        loader.caches.get_mut(&Tier::Grid).unwrap().pop("photo");
+        assert_eq!(loader.peek_size("photo", Tier::Grid), Some(size));
+        loader.forget("photo");
+        assert_eq!(loader.peek_size("photo", Tier::Grid), None);
     }
 
     #[test]

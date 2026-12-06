@@ -1026,3 +1026,86 @@ mod zoom_tests {
         assert_eq!(view_zoom(ViewZoom::Fit, 4.0), None);
     }
 }
+
+/// The displayed size of a photo with a stale, unturned EXIF size.
+/// A decoded picture is evidence only when its aspect matches the transposed
+/// size within thumbnail pixel rounding. Custom thumbnails are not evidence.
+pub fn visual_photo_size(
+    item: &falcon_library::model::Item,
+    decoded: Option<[f32; 2]>,
+) -> [f32; 2] {
+    let (w, h) = (item.width as f32, item.height as f32);
+    let Some([tw, th]) =
+        decoded.filter(|[x, y]| x.is_finite() && y.is_finite() && *x > 0.0 && *y > 0.0)
+    else {
+        return if w > 0.0 && h > 0.0 {
+            [w, h]
+        } else {
+            [1.0, 1.0]
+        };
+    };
+    if w <= 0.0 || h <= 0.0 {
+        return [tw, th];
+    }
+    let opposite = (w > h && tw < th) || (w < h && tw > th);
+    let expected_short = w.min(h) / w.max(h) * tw.max(th);
+    if !opposite
+        || tw.min(th) <= 2.0
+        || (expected_short - tw.min(th)).abs() > 2.0
+        || falcon_library::thumbnail::has_custom_thumbnail(item)
+    {
+        return [w, h];
+    }
+    let ext = item.ext.to_ascii_lowercase();
+    if falcon_library::exif::is_raw(&ext)
+        || falcon_library::exif::EXIF_EXTENSIONS.contains(&ext.as_str())
+    {
+        [h, w]
+    } else {
+        [w, h]
+    }
+}
+
+#[cfg(test)]
+mod visual_photo_tests {
+    use super::visual_photo_size;
+    use crate::logic::test_util::item;
+
+    #[test]
+    fn reconciles_only_matching_transposed_photo_previews() {
+        let mut photo = item("1", "Photo", &[], &[], false, 1, 1, 4000);
+        photo.height = 3000;
+        photo.ext = "jpg".into();
+        assert_eq!(
+            visual_photo_size(&photo, Some([192.0, 256.0])),
+            [3000.0, 4000.0]
+        );
+        assert_eq!(
+            visual_photo_size(&photo, Some([256.0, 192.0])),
+            [4000.0, 3000.0]
+        );
+        assert_eq!(
+            visual_photo_size(&photo, Some([80.0, 256.0])),
+            [4000.0, 3000.0]
+        );
+        assert_eq!(visual_photo_size(&photo, None), [4000.0, 3000.0]);
+        photo
+            .extra
+            .insert("customThumbnail".into(), serde_json::Value::Bool(true));
+        assert_eq!(
+            visual_photo_size(&photo, Some([192.0, 256.0])),
+            [4000.0, 3000.0]
+        );
+        photo.extra.clear();
+        photo.ext = "pdf".into();
+        assert_eq!(
+            visual_photo_size(&photo, Some([192.0, 256.0])),
+            [4000.0, 3000.0]
+        );
+        photo.width = 0;
+        assert_eq!(
+            visual_photo_size(&photo, Some([192.0, 256.0])),
+            [192.0, 256.0]
+        );
+    }
+}
