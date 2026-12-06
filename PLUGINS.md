@@ -4,9 +4,20 @@ Falcon can import a local Eagle window plugin. Authors can distribute plugins in
 
 Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
 
+## Search by Image
+
+Search by Image is a separate, optional project. Use a Falcon build with image handoff support. The project has no public release yet. [Installation and use](docs/src/app.md#search-by-image)
+
+Falcon opens the chooser for one eligible image in the item menu. The plugin prepares the image locally and opens the provider in your default browser when you select its action. The provider receives the image when you paste or upload it on the provider's page.
+
+| Provider | Chooser action | Browser action |
+| --- | --- | --- |
+| Bing Visual Search, TinEye, SauceNAO | Copy Image and Open Browser | Paste the image into the provider's image search page. |
+| Google Lens, Yandex Images | Save PNG and Open Browser | Select the saved PNG with the provider's upload control. |
+
 ## Supported Window API
 
-A project needs a `manifest.json` with an ID, name, version, and local HTML entry in `main.url`. Falcon reads the entry when you launch the plugin. It supplies the Eagle lifecycle callbacks and a limited library API. Plugin code can read visible items and folders and ask Falcon to navigate. The library remains responsible for edits and access checks.
+A project needs a `manifest.json` with an ID, name, version, and local HTML entry in `main.url`. Falcon reads the entry when you launch the plugin. It supplies the Eagle lifecycle callbacks and a limited library API. Plugin code can read visible items and folders and ask Falcon to navigate. The library remains responsible for edits and access checks. An image handoff project can request a local preview and pass the selected image to a clipboard or save action after a user click.
 
 | Plugin operation | Falcon behavior |
 | --- | --- |
@@ -18,11 +29,9 @@ A project needs a `manifest.json` with an ID, name, version, and local HTML entr
 
 The first release supports local window projects. Eagle also supports inspector panels, format providers, background services, packaged plugins, and a Plugin Center. Those capabilities are outside the current Falcon implementation. Some Eagle plugins also need Electron or Node.js. The following inventory records Eagle's wider plugin features.
 
-## Remaining plugins
+## Built-In Features
 
 Falcon has its own built-in versions of six of Eagle's plugins: Actions (`ai-action`, including its AI steps), Export in Format (`custom-export`), Combine Images (`combine-images`), Eagle MCP (`mcp-server`), AI Models (`ai-sdk`) and AI Search (`ai-search`). None of them needs the plugin platform below.
-
-Search by Image is a separate, optional plugin in development. It connects a selected image to a provider that the user chooses. AI Search finds similar images within the library.
 
 ## The plugin platform
 
@@ -57,9 +66,7 @@ Eagle's app has built-in hooks for these specific plugins, found by their plugin
 
 Eagle's video player also has an internal component called `eagle-notes` that shows timed comments. It isn't an Eagle plugin, and falcon already has timed video comments.
 
-## How falcon built them
-
-All but Search by Image are plain local code with no outside service:
+## Falcon Implementations
 
 | Plugin | Falcon plan |
 | --- | --- |
@@ -69,7 +76,7 @@ All but Search by Image are plain local code with no outside service:
 | `mcp-server` | A local server on localhost built on falcon's HTTP API, for assistants on the same Mac |
 | `ai-search` | An on-device image and text embedding model with an open licence, run on the GPU through a Rust ML library such as `candle`. Only the one-off model download uses the network |
 | `ai-sdk` | API key settings for the same providers Eagle accepts (below) |
-| `eagle-plugin-search-by-image` | An optional external plugin for a user-selected reverse image search provider. Falcon AI Search covers similar images within the library. |
+| `eagle-plugin-search-by-image` | The optional Search by Image project prepares a single image for manual search in the browser. Falcon AI Search finds similar images within the library. |
 
 ### AI Models (`ai-sdk`)
 

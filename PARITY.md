@@ -12,7 +12,7 @@ Statuses: **Done** works as in Eagle. **Partial** exists but is missing options 
 | Import, export, library, preferences and integrations | 207 | 0 | 0 | 20 |
 | **Total** | 908 | 1 | 0 | 31 |
 
-Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The Partial row covers Windows and Linux support. The chapter totals summarize the code review against Eagle on macOS. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
+Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The Partial row covers Windows and Linux support. The totals summarize the macOS code review against Eagle. Individual online and plugin rows also reflect later work. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
 
 **2026-12-05.** The PDFKit entries describe the earlier Mac reader. Falcon now uses PdfCraft for the shared reader on macOS and Linux. See the [shared PDF reader](ROADMAP.md#shared-pdf-reader) for current features and platform checks.
 
@@ -139,7 +139,7 @@ Cross-references (not counted): File ▸ Import Folders / Links / Eagle Package 
 | Item: Copy Tags / Paste Tags | Done | `item_menu` in ui/menus/item.rs | local |
 | Item: Combine Images (several selected) | Done | `combine_menu` in `ui/dialogs/combine.rs`: falcon's own version of Eagle's `combine-images` plugin, whose UI isn't known here. Horizontal, vertical or grid, a gap, a colour or transparent background and a preview; a new PNG item, selected, one undo step | local |
 | Item: Duplicate | Done | Card menu for one item, ⌘D, Edit menu; copies the first selected item exactly as Eagle's `duplicateItem` does | local |
-| Item: Search by Image ▸ Google / Bing / Yandex / TinEye / SauceNAO | Missing |  | online/plugin |
+| Item: Search by Image ▸ Google / Bing / Yandex / TinEye / SauceNAO | Partial | Install the optional Search by Image project to open its chooser from a single eligible image. Use the provider page to paste or upload the image. [Plugin guide](PLUGINS.md#search-by-image) | online/plugin |
 | Item: Enter / Leave Presentation Mode | Done | Item menu and middle click in the image viewer | local |
 | Item: Thumbnail Background ▸ None / Black / Gray / White / Checkerboard grid | Done | Item menu submenu for the selection (`logic::ThumbBg`, `Action::Background`); hidden in the viewer as Eagle | local |
 | Item: Grayscale preview toggle | Done | Item menu | local |
@@ -1504,7 +1504,7 @@ Falcon serves the API on 127.0.0.1 from port 41596 upward (never 41595), while a
 | AI Search: semantic and similar-image search on the device | Done | Built in, not a plugin; not seen on screen, by the user's decision. See the Semantic search and Visual Match rows. Only the model download uses the network | local |
 | AI Models: shared model configuration | Done | Built in, not a plugin; not seen on screen, by the user's decision. `crates/falcon-ai`: one interface for text, streaming, structured output and images. See the AI Models pane row | local |
 | Eagle MCP server plugin | Done | Built in, not a plugin; not seen on screen, by the user's decision. 127.0.0.1 only, read tools by default, write tools opt-in, foreign Host and Origin refused, 15 end-to-end tests over real HTTP; Claude Code connected as a real client on protocol 2026-07-28, reading and writing a throwaway library through the example server; running inside the app and the older `initialize` handshake are untested with a real client | local |
-| Reverse image search on web engines | Missing | — | online |
+| Reverse image search on web engines | Partial | The optional Search by Image project prepares a local image and opens the provider in the default browser. The provider search starts when the user submits the image. The project has no public release yet. [Plugin guide](PLUGINS.md#search-by-image) | online |
 | Licence activation, trial, unregister, device management, licence recovery | Missing (not needed) | Falcon is free software | online |
 | Check for updates, update dialog, minor update, Rosetta warning | Missing | — | online |
 | Help: Error Logs and Export Debug Report | Done | Help menu; `~/Library/Logs/Falcon/falcon.log` | local |
