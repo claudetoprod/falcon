@@ -31,12 +31,14 @@ RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static"
 export RUSTFLAGS
 cargo build --release -p falcon-app
 
+# Use the same target directory as Cargo. Keep the packages in this checkout.
+BUILD=$(cygpath -u "${CARGO_TARGET_DIR:-target}")/release
 OUT=target/windows
 APP=$OUT/Falcon
 rm -rf "$OUT"
 mkdir -p "$APP"
 
-cp target/release/falcon-app.exe "$APP/"
+cp "$BUILD/falcon-app.exe" "$APP/"
 # Falcon opens these at run time from its own folder, where they find each other.
 for lib in libdav1d avutil-59 swresample-5 avfilter-10 avcodec-61 avformat-61 swscale-8; do
   cp "$FFMPEG/lib/$lib.dll" "$APP/"
@@ -48,7 +50,7 @@ cp "$FFMPEG/COPYING.LGPLv2.1" "$FFMPEG/COPYING.dav1d" "$FFMPEG/COPYING.winpthrea
 # web-ifc is built into falcon-ifc-worker when scripts/fetch-web-ifc.sh has fetched it; the worker
 # goes beside the app, and its licence and those of the libraries it builds against ship along.
 WEB_IFC=${FALCON_WEB_IFC_DIR:-target/web-ifc}
-WORKER=$(ls -t target/release/build/falcon-ifc-*/out/falcon-ifc-worker.exe 2>/dev/null | head -n 1 || true)
+WORKER=$(ls -t "$BUILD"/build/falcon-ifc-*/out/falcon-ifc-worker.exe 2>/dev/null | head -n 1 || true)
 if [ -f "$WEB_IFC/SOURCES.txt" ] && [ -n "$WORKER" ]; then
   cp "$WORKER" "$APP/falcon-ifc-worker.exe"
   LIC=$APP/web-ifc
