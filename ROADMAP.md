@@ -72,15 +72,21 @@ Windows 11 Pro built the x64 installer and portable ZIP from `c838aa6b`. The ins
 
 The native PDF suite exercised 48 checks with `HOME` set and again with `HOME` unset. The optional large PDF fixture was absent. FFmpeg passed 40 checks against the staged installer files and again against the extracted portable files. The suite skipped its optional external media sample. The installer run on a clean account, installed app workflow, and Eagle reopen remain open.
 
+### Physical Windows Library Workflow (2026-12-06)
+
+The native Windows CLI and local API passed 13 checks on `c838aa6b` with a new disposable library. The checks covered folder creation and rename, file import, item edits, search, and Trash. The folder tree and original file bytes matched after an Eagle pack export and import. Item edits, folder membership, and Trash state persisted after a process restart. The pack test used Falcon on both sides. Opening an edited library in Eagle remains a separate check.
+
+The native library test suite reported 803 passes, zero failures, and one ignored measurement. Some optional tests skipped their checks because their fixtures were absent. The suite exercised corrupt metadata recovery and retry after a failed write. The installed Windows app still needs the daily workflow and a multi-file export to Explorer.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
 
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
-| Apple Silicon Mac | `ec1d7e65` package passed the shared PDF and Search by Image checks on macOS 27.0. Earlier `adbda4d9` package passed the core workflow. Separate CLI recovery checks passed on Apple Silicon. | Full daily-use check, visual comparison with Eagle, Eagle round trip, minimum macOS version, Developer ID signing, notarization, and public release |
+| Apple Silicon Mac | The `c838aa6b` DMG passed installed toolbar, PDF view, and image zoom checks on macOS 27. Earlier installed builds passed the daily library workflow and Finder export. | Repeat the daily workflow on the final candidate and reopen the edited copy in Eagle. The public handoff also requires minimum-version testing, Developer ID signing, and notarization. |
 | Ubuntu 24.04 x86-64 | The `ec1d7e65` `.deb` passed packaged PDF page and search checks, media playback, and Dashboard checks. Its `.deb` and AppImage passed artifact checks. The `f120acc` `.deb` passed PDF print-to-file in Xvfb. | Clean-system installation, AppImage FUSE, wider glibc support, and other Linux gaps listed below |
-| Windows x86-64 | Hosted Windows CI passed for PR #30. The shared PDF reader at `232362b` passed a Windows MSVC library build. | Install a Falcon candidate and test the PDF reader, print output, and other desktop workflows. Sign the installer. |
+| Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Run the installer on a clean account, exercise the daily desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
 
 These results use separate development commits and do not describe one release candidate. These development builds have no public release. The Mac disk image used an ad hoc signature. It has no Developer ID signature or notarization. [Merged PR #30](https://github.com/claudetoprod/falcon/pull/30) · [Hosted Windows CI run](https://github.com/claudetoprod/falcon/actions/runs/47605266098/job/145942319617)
 
