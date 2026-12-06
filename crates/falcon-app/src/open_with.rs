@@ -266,7 +266,7 @@ impl AppCache {
 /// and `/` percent-encoded, so it is also safe inside a quoted D-Bus string.
 #[cfg(unix)]
 #[cfg_attr(target_os = "macos", allow(dead_code))]
-fn file_uri(path: &Path) -> String {
+pub(crate) fn file_uri(path: &Path) -> String {
     use std::os::unix::ffi::OsStrExt;
     let mut out = String::from("file://");
     for &b in path.as_os_str().as_bytes() {
