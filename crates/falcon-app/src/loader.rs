@@ -1296,8 +1296,13 @@ fn decode(
         )));
     }
     let img = if drag && (path_ext(&job.path) == "pdf" || pdf_compatible_ai(&job.path)) {
-        let doc = falcon_pdf::Document::open(&job.path).ok()?;
-        let page = doc.thumbnail(0, max as usize).ok()?;
+        #[cfg(any(target_os = "linux", target_os = "windows"))]
+        let page = falcon_pdf::first_page_thumbnail(&job.path, max as usize).ok()?;
+        #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+        let page = falcon_pdf::Document::open(&job.path)
+            .ok()?
+            .thumbnail(0, max as usize)
+            .ok()?;
         image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(
             page.width.try_into().ok()?,
             page.height.try_into().ok()?,
@@ -1754,8 +1759,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ctx = Context::default();
         for ext in ["svg", "psd", "pdf"] {
-            if ext == "pdf" && !cfg!(target_os = "macos") {
-                continue; // Non-Mac builds on this branch have no PDF renderer.
+            if ext == "pdf"
+                && !cfg!(any(
+                    target_os = "macos",
+                    target_os = "linux",
+                    target_os = "windows"
+                ))
+            {
+                continue;
             }
             let root = dir.path().join(ext);
             let item = special_item(&root, ext, false);
@@ -1783,7 +1794,11 @@ mod tests {
             let (w, h) = preview.dimensions();
             assert_eq!(w, Tier::Drag.max_side(), "{ext}");
             assert!(h.abs_diff(w / 2) <= 1, "{ext}: {w} x {h}");
-            assert_eq!(preview.get_pixel(w / 2, h / 2).0[3], 255, "{ext}");
+            let [r, g, b, a] = preview.get_pixel(w / 2, h / 2).0;
+            assert_eq!(a, 255, "{ext}");
+            if ext == "pdf" {
+                assert!(r > 240 && g < 20 && b < 20, "PDF pixel: {r}, {g}, {b}");
+            }
             loader.caches.get_mut(&Tier::Drag).unwrap().pop(&item.id);
             assert_eq!(
                 loader.drag_texture(&ctx, &item.id).unwrap().size(),

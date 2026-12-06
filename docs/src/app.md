@@ -727,7 +727,7 @@ When the selected items leave the grid (moved to the Trash, restored or deleted 
 
 Drag an item to show its thumbnail under the pointer. When you drag two or more items, the preview shows a stack and the item count.
 
-On macOS and Windows, hold the primary mouse button and move past the window edge to start a file drag. Drop the original files in Finder, File Explorer, or another app. When a preview is unavailable, Falcon shows a file icon. Falcon can make a preview from the original if a local file has a supported format.
+On macOS and Windows, hold the primary mouse button and move past the window edge to start a file drag. Drop the original files in Finder, File Explorer, or another app. When a preview is unavailable, Falcon shows a file icon. Falcon can make a preview from the original if a local file has a supported format. If a PDF has no thumbnail, Falcon uses its first page when it can render the file.
 
 ## Hover preview
 
