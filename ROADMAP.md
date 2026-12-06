@@ -13,10 +13,10 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
 | Apple Silicon Mac | Local disk image, folder creation, import, search, preview, trash and restore, export, library recovery, and the optional Home plugin in the main window | Clean Mac installation, complete desktop workflow, visual comparison with Eagle, reopening the edited library in Eagle, signing and notarization |
-| Ubuntu 24.04 x86-64 | Native app, folder workflows, original image viewer, FFmpeg playback tests, first-page PDF thumbnails, Mac library exchange, and a local window plugin | Inline Home display and input, packaged release on a clean desktop, full PDF reader, and other Linux gaps listed below |
+| Ubuntu 24.04 x86-64 | Native app, folder workflows, original image viewer, FFmpeg playback tests, first-page PDF thumbnails, Mac library exchange, and Dashboard in the X11 main window | Packaged release on a clean desktop, full PDF reader, and other Linux gaps listed below |
 | Windows x86-64 | An earlier build ran on Windows 11. The current WebView2 plugin runtime passed a Windows cross-target check. | Native build, install, folder workflows, previews, plugin input and focus, and library exchange on the current candidate |
 
-The optional Dashboard adapts Eyestetix's Home design. Its source and tests live in a separate repository. The Mac development build shows Home in the main window with the same 47 assets and four pins as the reference. The release check covers item selection, the inspector, native item controls, folder navigation, and startup preferences. Ubuntu still needs a visible Home pane and the same input checks. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+Dashboard adapts Eyestetix's Home design as an independent plugin. Falcon displayed the same 47 assets and four pins in the Mac and Ubuntu X11 test libraries. In a macOS guest, the installed build showed the inspector, opened the item menu, and honored the preview preferences. A folder assignment persisted after restart. On the Ubuntu laptop, a drop added the selected items to a sidebar folder and preserved their existing memberships. Escape canceled the drag, and the next drag succeeded. Native Windows input remains an open check. [Plugin and screenshot comparison](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original proposal](https://github.com/claudetoprod/falcon/pull/24)
 
 ## Eagle Feature Coverage
 

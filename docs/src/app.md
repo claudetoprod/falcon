@@ -642,6 +642,8 @@ Dashboard is an optional plugin with its own source project. Import its `dashboa
 
 The dashboard shows recent imports, pinned folders, and folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules. A native Wayland session can open Dashboard from the Plugins menu in a separate window.
 
+Select a recent item to inspect it. Right-click to open Falcon’s item menu. Double-click and middle-click use Falcon’s item preferences. Drag selected items to a sidebar folder to add them. Their existing folder memberships stay in place.
+
 Use **Preferences → General → Startup Destination** to choose **Home Dashboard**, **All Assets**, **Last Opened Location**, or **Specific Folder**. Falcon remembers the last location for each library. If the chosen location is unavailable, Falcon opens Home when available, or All. Restart Falcon after you update an installed Dashboard project to see its Home entry.
 
 Falcon checks library and folder locks before it returns records or thumbnails. The plugin session closes when you switch libraries, lock Falcon, or restrict access to a folder. Falcon opens a fresh session when the active library shows Home. Local HTML plugins use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
