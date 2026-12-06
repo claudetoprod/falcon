@@ -19,9 +19,7 @@ use crate::theme::{self as t, font};
 use crate::ui::grid::GRID_PAD_X;
 use crate::ui::sidebar::smart_name;
 use crate::ui::widgets::{galley, icon, icon_button, window_drag, zoom_slider};
-
-/// Half the height of the search field, the tallest control in the row.
-pub(crate) const GRID_TOOLBAR_HALF: f32 = 15.0;
+use crate::window_drag::MAIN_TOOLBAR_ROW_HALF;
 
 /// Whether the toolbar title adds "Search results (N)": while a search or
 /// a filter narrows the view, except on the All Tags page (whose search
@@ -117,8 +115,8 @@ impl App {
 
         // Right side: search field, then the icon row.
         let search = Rect::from_min_size(
-            Pos2::new(bar.right() - 18.0 - 178.0, cy - GRID_TOOLBAR_HALF),
-            vec2(178.0, 2.0 * GRID_TOOLBAR_HALF),
+            Pos2::new(bar.right() - 18.0 - 178.0, cy - MAIN_TOOLBAR_ROW_HALF),
+            vec2(178.0, 2.0 * MAIN_TOOLBAR_ROW_HALF),
         );
         self.search_field(ui, search);
         let mut ix = search.left() - 20.0;

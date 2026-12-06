@@ -1,7 +1,7 @@
 //! AppKit starts a window drag from the title bar strip at the top of a
-//! full-size content view, also over controls that egui draws there. The
-//! grid and image toolbar rows with zoom controls stay below that strip.
-//! `NSWindow.contentLayoutRect` gives its size on macOS.
+//! full-size content view, also over controls that egui draws there. Falcon
+//! places the main toolbar below that strip. `NSWindow.contentLayoutRect`
+//! gives its size on macOS.
 
 use eframe::egui::{Context, Id, Rect, Ui, ViewportId};
 
@@ -10,6 +10,9 @@ use crate::theme as t;
 /// Half the height of the image viewer slider hit box.
 pub(crate) const SLIDER_HALF: f32 = 9.0;
 
+/// Half the height of the search field, the tallest control in the row.
+pub(crate) const MAIN_TOOLBAR_ROW_HALF: f32 = 15.0;
+const MAIN_TOOLBAR_TOP_SPACE: f32 = 32.0;
 const ROW_TOP_GAP: f32 = 1.0;
 const ROW_BOTTOM_GAP: f32 = 3.0;
 
@@ -55,37 +58,19 @@ pub(crate) fn slider_owns_press(ctx: &Context) -> bool {
         })
 }
 
-/// The bottom of the native drag strip in the main window, in egui points
-/// from the top of the window. It is zero when there is no visible strip.
-fn strip_bottom(ctx: &Context, presenting: bool) -> f32 {
+/// The full toolbar rectangle and the center of its control row. The main
+/// toolbar starts at the top of the app content, below any in-window menu.
+pub(crate) fn main_toolbar(ctx: &Context, mut bar: Rect, presenting: bool) -> (Rect, f32) {
     // The presentation toolbar already sits above the visible window.
     if presenting || ctx.viewport_id() != ViewportId::ROOT {
-        return 0.0;
+        bar.max.y = bar.top() + t::BAR_HEIGHT;
+        return (bar, bar.center().y);
     }
-    ctx.data(|data| data.get_temp(strip_key())).unwrap_or(0.0)
-}
-
-/// The full toolbar rectangle and the center of its control row.
-pub(crate) fn toolbar_layout(
-    ctx: &Context,
-    mut bar: Rect,
-    control_half: f32,
-    presenting: bool,
-) -> (Rect, f32) {
-    let (height, center) = toolbar_row(bar.top(), strip_bottom(ctx, presenting), control_half);
-    bar.max.y = bar.top() + height;
+    let strip_bottom = ctx.data(|data| data.get_temp(strip_key())).unwrap_or(0.0);
+    let top_space_end = (bar.top() + MAIN_TOOLBAR_TOP_SPACE).max(strip_bottom);
+    let center = top_space_end + ROW_TOP_GAP + MAIN_TOOLBAR_ROW_HALF;
+    bar.max.y = center + MAIN_TOOLBAR_ROW_HALF + ROW_BOTTOM_GAP;
     (bar, center)
-}
-
-fn toolbar_row(top: f32, strip: f32, half: f32) -> (f32, f32) {
-    let center = top + t::BAR_HEIGHT / 2.0;
-    if strip > 0.0 {
-        let center = center.max(strip + ROW_TOP_GAP + half);
-        let height = t::BAR_HEIGHT.max(center + half + ROW_BOTTOM_GAP - top);
-        (height, center)
-    } else {
-        (t::BAR_HEIGHT, center)
-    }
 }
 
 #[cfg(target_os = "macos")]
@@ -143,26 +128,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn toolbar_rows_clear_the_native_strip_and_the_bottom_edge() {
+    fn main_toolbar_uses_the_same_row_across_the_window() {
         let ctx = Context::default();
-        let screen = Rect::from_min_max(eframe::egui::Pos2::ZERO, eframe::egui::pos2(800.0, 600.0));
-        for half in [
-            crate::ui::toolbar::GRID_TOOLBAR_HALF,
-            crate::ui::viewer::IMAGE_TOOLBAR_HALF,
+        for (top, strip, row) in [
+            (0.0, 0.0_f32, 48.0),
+            (0.0, 24.0, 48.0),
+            (0.0, 32.0, 48.0),
+            (0.0, 42.0, 58.0),
+            (26.0, 0.0, 74.0),
         ] {
-            for strip in [0.0_f32, 6.0, 24.0, 32.0, 42.0] {
-                ctx.data_mut(|data| data.insert_temp(strip_key(), strip));
-                let (bar, center) = toolbar_layout(&ctx, screen, half, false);
+            ctx.data_mut(|data| data.insert_temp(strip_key(), strip));
+            for (left, right) in [(0.0, 240.0), (240.0, 960.0), (960.0, 1200.0)] {
+                let screen = Rect::from_min_max(
+                    eframe::egui::pos2(left, top),
+                    eframe::egui::pos2(right, 600.0),
+                );
+                let (bar, center) = main_toolbar(&ctx, screen, false);
                 assert_eq!(bar.min, screen.min);
                 assert_eq!(bar.right(), screen.right());
-                assert!(center - half >= strip + ROW_TOP_GAP);
-                assert!(center + half <= bar.bottom() - ROW_BOTTOM_GAP);
-                if strip <= 6.0 {
-                    assert_eq!(bar.height(), t::BAR_HEIGHT);
-                    assert_eq!(center, bar.center().y);
-                } else {
-                    assert_eq!(center - half, strip + ROW_TOP_GAP);
-                }
+                assert_eq!(center, row);
+                assert!(center - MAIN_TOOLBAR_ROW_HALF >= strip + ROW_TOP_GAP);
+                assert_eq!(
+                    bar.bottom() - center,
+                    MAIN_TOOLBAR_ROW_HALF + ROW_BOTTOM_GAP
+                );
             }
         }
     }
@@ -175,9 +164,27 @@ mod tests {
             eframe::egui::pos2(0.0, -height),
             eframe::egui::pos2(400.0, 0.0),
         );
-        let half = crate::ui::viewer::IMAGE_TOOLBAR_HALF;
-        assert_eq!(toolbar_layout(&ctx, bar, half, true), (bar, -height / 2.0));
+        assert_eq!(main_toolbar(&ctx, bar, true), (bar, -height / 2.0));
         ctx.data_mut(|data| data.insert_temp(strip_key(), 36.0_f32));
-        assert_eq!(toolbar_layout(&ctx, bar, half, true), (bar, -height / 2.0));
+        assert_eq!(main_toolbar(&ctx, bar, true), (bar, -height / 2.0));
+    }
+
+    #[test]
+    fn a_separate_viewport_keeps_its_centered_toolbar() {
+        let ctx = Context::default();
+        ctx.data_mut(|data| data.insert_temp(strip_key(), 36.0_f32));
+        let viewport_id = ViewportId::from_hash_of("preview");
+        let mut input = eframe::egui::RawInput {
+            viewport_id,
+            ..Default::default()
+        };
+        input.viewports.insert(viewport_id, Default::default());
+        let screen = Rect::from_min_max(eframe::egui::Pos2::ZERO, eframe::egui::pos2(400.0, 300.0));
+        let mut output = ctx.run_ui(input, |ui| {
+            let (bar, center) = main_toolbar(ui.ctx(), screen, false);
+            assert_eq!(bar.height(), t::BAR_HEIGHT);
+            assert_eq!(center, bar.center().y);
+        });
+        output.textures_delta.clear();
     }
 }

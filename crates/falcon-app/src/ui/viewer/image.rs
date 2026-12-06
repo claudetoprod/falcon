@@ -972,8 +972,9 @@ mod tests {
         let ctx = egui::Context::default();
         t::install(&ctx);
         let strip_bottom = 32.0;
-        let cy = strip_bottom + ZOOM_ROW_HEIGHT / 2.0;
-        let bar_bottom = strip_bottom + ZOOM_ROW_HEIGHT;
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0));
+        let (bar, cy) = crate::window_drag::main_toolbar(&ctx, screen, false);
+        let bar_bottom = bar.bottom();
         let frame = |hover: Option<f32>| {
             let mut output = ctx.run_ui(
                 egui::RawInput {

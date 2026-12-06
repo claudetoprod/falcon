@@ -26,10 +26,7 @@ use crate::app::{App, ViewState};
 use crate::loader::Tier;
 use crate::locale::tr;
 use crate::theme::{self as t, font};
-use crate::ui::widgets::{ICON_BUTTON_SIDE, ext_placeholder, galley, viewer_ui};
-
-/// Half the height of the tallest controls in the image toolbar row.
-pub(crate) const IMAGE_TOOLBAR_HALF: f32 = ICON_BUTTON_SIDE / 2.0;
+use crate::ui::widgets::{ext_placeholder, galley, viewer_ui};
 
 impl App {
     /// The open item's viewer, drawn by `parent` (the central panel) over
@@ -94,12 +91,7 @@ impl App {
         let ui = &mut viewer_ui(parent, screen, "viewer");
         let p = ui.painter().clone();
         p.rect_filled(screen, 0.0, t::p().main);
-        let (bar, cy) = crate::window_drag::toolbar_layout(
-            ctx,
-            screen,
-            IMAGE_TOOLBAR_HALF,
-            self.modes.presenting,
-        );
+        let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         let (area, gif_bar) = self.gif_split(item, area);
 

@@ -23,7 +23,7 @@ use crate::logic::{self, DragAction, Projection, UpAxis, ViewZoom};
 use crate::model3d::gpu::SceneCallback;
 use crate::model3d::{ModelView, Settings, Shading, ViewerTheme};
 use crate::theme::{self as t, font, mono};
-use crate::ui::viewer::audio::{bar_name, bar_shell};
+use crate::ui::viewer::audio::{bar_name_at, bar_shell_at};
 use crate::ui::widgets::{galley, icon_button};
 
 const PANEL_WIDTH: f32 = 230.0;
@@ -136,7 +136,11 @@ impl App {
             .effective_background()
             .map_or(t::p().main, rgb);
         ui.painter().rect_filled(screen, 0.0, bg);
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+        let (bar, cy) = crate::window_drag::main_toolbar(
+            &ctx,
+            screen,
+            self.modes.presenting || self.preview_drawing.is_some(),
+        );
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         if loading {
             ui.painter().text(
@@ -150,7 +154,7 @@ impl App {
         } else {
             self.model_scene(ui, lib, item, area);
         }
-        self.model_bar(ui, item, bar, area, !loading);
+        self.model_bar(ui, item, (bar, cy), area, !loading);
         true
     }
 
@@ -354,9 +358,15 @@ impl App {
 
     /// The shared viewer bar plus the model's buttons: fit, edges, grid,
     /// axes, details and the settings menu.
-    fn model_bar(&mut self, ui: &mut Ui, item: &Item, bar: Rect, area: Rect, ready: bool) {
-        let (left, mut right) = bar_shell(self, ui, item, bar);
-        let cy = bar.center().y;
+    fn model_bar(
+        &mut self,
+        ui: &mut Ui,
+        item: &Item,
+        (bar, cy): (Rect, f32),
+        area: Rect,
+        ready: bool,
+    ) {
+        let (left, mut right) = bar_shell_at(self, ui, item, bar, cy);
         let aspect = (area.width() / area.height().max(1.0)).max(1e-3);
         if ready {
             let gear = icon_button(
@@ -492,7 +502,7 @@ impl App {
             }
             right = x - 30.0;
         }
-        bar_name(ui, item, bar, left, right);
+        bar_name_at(ui, item, cy, left, right);
     }
 
     /// The settings menu: shading, camera, up vector, navigation, edges and

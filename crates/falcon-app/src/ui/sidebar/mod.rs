@@ -412,9 +412,8 @@ impl App {
         );
 
         // Header: traffic lights on the left, actions on the right.
-        let header = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+        let (header, cy) = crate::window_drag::main_toolbar(ui.ctx(), full, false);
         window_drag(ui, header, "sidebar");
-        let cy = header.center().y;
         let r = full.right();
         if icon_button(
             ui,

@@ -16,7 +16,7 @@ use crate::icons as ic;
 use crate::loader::{Tier, job_for};
 use crate::locale::tr;
 use crate::theme::{self as t, font, mono};
-use crate::ui::viewer::audio::bar_shell;
+use crate::ui::viewer::audio::bar_shell_at;
 use crate::ui::widgets::{ext_placeholder, galley, icon_button, viewer_ui};
 use crate::web_archive::State;
 use crate::webview::{Nav, Page, Want, WebView, is_web, is_web_address, page_for};
@@ -67,7 +67,11 @@ impl App {
         let live = !matches!(page, Page::Still { .. }) && WebView::available();
         let ui = &mut viewer_ui(parent, screen, "web-viewer");
         ui.painter().rect_filled(screen, 0.0, t::p().main);
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+        let (bar, cy) = crate::window_drag::main_toolbar(
+            ui.ctx(),
+            screen,
+            self.modes.presenting || self.preview_drawing.is_some(),
+        );
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
 
         let nav = if live { self.web.nav() } else { Nav::default() };
@@ -81,8 +85,7 @@ impl App {
                 Page::Local(_) | Page::Archive(_) => saved_from.clone(),
                 Page::Still { url } => url.clone(),
             });
-        let (left, mut right) = bar_shell(self, ui, item, bar);
-        let cy = bar.center().y;
+        let (left, mut right) = bar_shell_at(self, ui, item, bar, cy);
         // Open in Browser: the address, or the HTML file in its default
         // app (a browser); an MHTML archive opens in its own app.
         let (open_tip, can_open) = match &page {
@@ -177,7 +180,7 @@ impl App {
             item,
             nav.title.as_deref(),
             url.as_deref(),
-            bar,
+            cy,
             left,
             right - 8.0,
         );
@@ -280,7 +283,7 @@ fn title_and_url(
     item: &Item,
     title: Option<&str>,
     url: Option<&str>,
-    bar: Rect,
+    cy: f32,
     left: f32,
     right: f32,
 ) {
@@ -288,7 +291,6 @@ fn title_and_url(
     let name = title.map_or_else(|| format!("{}.{}", item.name, item.ext), str::to_string);
     let g = galley(ui, &name, font(14.0), t::p().text, width.min(360.0));
     let used = g.size().x;
-    let cy = bar.center().y;
     ui.painter()
         .galley(Pos2::new(left, cy - g.size().y / 2.0), g, t::p().text);
     if let Some(u) = url {

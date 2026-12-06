@@ -250,7 +250,7 @@ impl App {
             let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "icloud-viewer");
             let p = ui.painter().clone();
             p.rect_filled(screen, 0.0, t::p().main);
-            let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+            let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
             let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
             ui.interact(area, ui.scope_id().with("icloud-bg"), Sense::click());
             if let Some(tex) = preview {
@@ -300,7 +300,7 @@ impl App {
                 }
                 FetchState::Local => {}
             }
-            crate::ui::viewer::audio::top_bar(self, ui, item, bar);
+            crate::ui::viewer::audio::top_bar(self, ui, item, bar, cy);
         }
         true
     }

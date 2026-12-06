@@ -786,17 +786,7 @@ impl App {
                     self.viewer(ui, lib, screen);
                 }
                 if self.ws.viewer.is_none() {
-                    let (bar, cy) = if self.ws.scope == logic::Scope::Home {
-                        let bar = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
-                        (bar, bar.center().y)
-                    } else {
-                        crate::window_drag::toolbar_layout(
-                            &ctx,
-                            full,
-                            crate::ui::toolbar::GRID_TOOLBAR_HALF,
-                            false,
-                        )
-                    };
+                    let (bar, cy) = crate::window_drag::main_toolbar(&ctx, full, false);
                     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(bar));
                     self.toolbar(&mut top, lib, cy);
                     if !self.show_inspector {
