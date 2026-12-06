@@ -1214,6 +1214,8 @@ The + after the inspector's tags, Organize ▸ Add Tags… (⌘T) and T open the
 
 ### All Tags page
 
+To rename a tag, open a chip’s menu and select **Rename…**. The editor opens on that chip. When the new name matches an existing tag, Falcon merges the two tags.
+
 | Topic | Eagle 4.0 | Evidence | falcon |
 | --- | --- | --- | --- |
 | Sidebar | A strip at the left: All, Uncategorized (tags in no group), Starred, each with its count, then a Groups heading with its count and a + that makes a group, opens it and starts its name; then each group with its colour and tag count. A click opens that list (another list drops the picked tags and the search text). Double-click a group to rename it; drag groups to reorder them; right-click for the group menu. Tags dragged onto a group move into it (leaving their other groups), or with ⌥ are filed there too; dropped on Starred they are starred. A drag carries every picked tag when the dragged one is picked, else just it. A group takes the drop only when it lacks one of the tags | Seen in `tag-manager.html`, `onDropTag`, `onDropStarredTag`, `addTagsToGroup`, `openPrevGroup` | Same (`tag_view.rs`, `ui/grid/tag_sidebar.rs`). All shows every tag, A-Z or by group as before; Uncategorized shows the tags in no group in A-Z sections, with an "All Filed" note when every tag is in a group; Starred shows the starred tags (starred tags no item has count 0); a group shows its heading, description and tags, sorted by the page's sort. The sidebar is 190 px wide and can't be resized |

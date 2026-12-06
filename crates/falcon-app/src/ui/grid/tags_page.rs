@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use eframe::egui::{
-    self, Align2, CornerRadius, Galley, Key, Label, Pos2, Rect, Response, RichText, Sense, Stroke,
-    StrokeKind, TextEdit, Ui, Vec2, vec2,
+    self, Align2, CornerRadius, Galley, Id, Key, Label, Pos2, Rect, Response, RichText, Sense,
+    Stroke, StrokeKind, TextEdit, Ui, Vec2, vec2,
 };
 use falcon_library::Library;
 use falcon_library::search::Logic;
@@ -320,7 +320,7 @@ impl App {
                     tags: tags.clone(),
                 };
                 self.tag_group_header(ui, lib, Some(&sec), tags.len());
-                self.tag_chips(ui, lib, &tags);
+                self.tag_chips(ui, lib, ui.make_persistent_id(("tag-group", &g.id)), &tags);
                 return;
             }
             if tags.is_empty() && starred.is_empty() {
@@ -340,7 +340,7 @@ impl App {
                         .size(14.0)
                         .color(t::p().text_muted),
                 );
-                self.tag_chips(ui, lib, &tags);
+                self.tag_chips(ui, lib, ui.make_persistent_id("starred-tags"), &tags);
                 return;
             }
             if all_view && self.tags_by_group() {
@@ -348,9 +348,9 @@ impl App {
                 return;
             }
 
-            let mut groups: Vec<(String, Vec<(String, usize)>)> = Vec::new();
+            let mut groups = Vec::new();
             if !starred.is_empty() {
-                groups.push((format!("{}  {}", ic::STAR, tr("Starred")), starred.clone()));
+                groups.push((None, starred));
             }
             let letter = |t: &str| {
                 let first = t
@@ -371,23 +371,23 @@ impl App {
             for (tag, n) in tags {
                 let first = letter(&tag);
                 if current != Some(first) {
-                    groups.push((first.to_string(), Vec::new()));
+                    groups.push((Some(first), Vec::new()));
                     current = Some(first);
                 }
                 groups.last_mut().unwrap().1.push((tag, n));
             }
             for (heading, group) in groups {
-                tag_heading(
-                    ui,
-                    RichText::new(heading).size(14.0).color(t::p().text_muted),
+                let title = heading.map_or_else(
+                    || format!("{}  {}", ic::STAR, tr("Starred")),
+                    |letter| letter.to_string(),
                 );
-                ui.add_space(2.0);
-                tag_flow(ui, |ui| {
-                    for (tag, n) in group {
-                        self.tag_chip(ui, lib, &tag, n);
-                    }
-                });
-                ui.add_space(16.0);
+                tag_heading(ui, RichText::new(title).size(14.0).color(t::p().text_muted));
+                self.tag_chips(
+                    ui,
+                    lib,
+                    ui.make_persistent_id(("tag-letter", heading)),
+                    &group,
+                );
             }
         });
         self.tag_band(ui, &bg, view_rect, out.state.clamped_offset());
@@ -448,18 +448,18 @@ impl App {
         }
     }
 
-    pub(crate) fn tag_chip(&mut self, ui: &mut Ui, lib: &Library, tag: &str, n: usize) {
-        let renaming = self.ws.tag_rename.as_ref().is_some_and(|(t, _)| t == tag);
-        if renaming {
-            let (_, buf) = self.ws.tag_rename.as_mut().unwrap();
+    pub(crate) fn tag_chip(&mut self, ui: &mut Ui, lib: &Library, chip: Id, tag: &str, n: usize) {
+        if let Some(edit) = &mut self.ws.tag_rename
+            && edit.chip == chip
+        {
             // The field's margin comes on top of its width.
             let width = (ui.max_rect().width() - 8.0).min(140.0);
             if ui.available_size_before_wrap().x < width + 8.0 {
                 ui.end_row();
             }
             let te = ui.add(
-                TextEdit::singleline(buf)
-                    .id_salt(("tag-rename", tag))
+                TextEdit::singleline(&mut edit.text)
+                    .id(chip.with("rename"))
                     .desired_width(width)
                     .font(font(13.0)),
             );
@@ -468,11 +468,12 @@ impl App {
             }
             let cancel = ui.input(|i| i.key_pressed(Key::Escape));
             if te.lost_focus() || cancel {
-                let (from, to) = self.ws.tag_rename.take().unwrap();
-                if !cancel && !to.trim().is_empty() && to.trim() != from {
+                let edit = self.ws.tag_rename.take().unwrap();
+                let to = edit.text.trim();
+                if !cancel && !to.is_empty() && to != edit.from {
                     self.ws
                         .actions
-                        .push(Action::RenameTag(from, to.trim().to_string()));
+                        .push(Action::RenameTag(edit.from, to.to_string()));
                 }
             }
             return;
@@ -556,7 +557,7 @@ impl App {
                 } else {
                     self.ws.org.tag_sel.clone()
                 };
-                self.tags_menu(ui, lib, &tags);
+                self.tags_menu(ui, lib, &tags, chip);
             })
         });
         resp.on_hover_text(tr("Click to pick, ⌘ or ⇧ to pick more · double-click to show items · right-click for more. Renaming to an existing tag merges them."));
@@ -577,6 +578,147 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn renaming_a_starred_tag_edits_only_the_chip_which_opened_the_menu() {
+        use egui::{Modifiers, PointerButton, Shape};
+        use falcon_library::import::ImportOptions;
+
+        fn find_text(shape: &Shape, label: &str) -> Option<Pos2> {
+            match shape {
+                Shape::Text(text) if text.galley.text() == label => {
+                    Some(text.pos + text.galley.size() / 2.0)
+                }
+                Shape::Vec(shapes) => shapes.iter().find_map(|shape| find_text(shape, label)),
+                _ => None,
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Tags.library");
+        let mut lib = Library::create(&root).unwrap();
+        let source = dir.path().join("original.txt");
+        std::fs::write(&source, "original bytes").unwrap();
+        for tag in ["Before", "After"] {
+            lib.import_file(
+                &source,
+                &ImportOptions {
+                    tags: vec![tag.into(), "Keep".into()],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        }
+        lib.set_tag_starred("Before", true).unwrap();
+
+        let ctx = egui::Context::default();
+        let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+        let mut app = App::new(&cc, None, crate::app::Launch::default());
+        app.tag_look.by_group = false;
+        let tick = |app: &mut App, events| {
+            let mut out = ctx.run_ui(
+                egui::RawInput {
+                    events,
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0))),
+                    ..Default::default()
+                },
+                |ui| app.tag_page(ui, &lib),
+            );
+            out.textures_delta.clear();
+            out.shapes
+                .iter()
+                .find_map(|s| find_text(&s.shape, tr("Rename…")))
+        };
+        let button = |pos, button, pressed| Event::PointerButton {
+            pos,
+            button,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let key = |key, modifiers, pressed| Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        };
+
+        tick(&mut app, vec![]);
+        let before: Vec<_> = app
+            .ws
+            .org
+            .tag_rects
+            .iter()
+            .filter(|(tag, _)| tag == "Before")
+            .map(|(_, rect)| rect.center())
+            .collect();
+        assert_eq!(before.len(), 2, "Starred and alphabetic chips");
+        let alphabetic = before[1];
+        tick(
+            &mut app,
+            vec![
+                Event::PointerMoved(alphabetic),
+                button(alphabetic, PointerButton::Secondary, true),
+            ],
+        );
+        let rename = tick(
+            &mut app,
+            vec![button(alphabetic, PointerButton::Secondary, false)],
+        )
+        .or_else(|| tick(&mut app, vec![]))
+        .expect("the alphabetic chip's Rename menu");
+        tick(
+            &mut app,
+            vec![
+                Event::PointerMoved(rename),
+                button(rename, PointerButton::Primary, true),
+            ],
+        );
+        tick(
+            &mut app,
+            vec![button(rename, PointerButton::Primary, false)],
+        );
+        tick(&mut app, vec![]);
+        let still_chips: Vec<_> = app
+            .ws
+            .org
+            .tag_rects
+            .iter()
+            .filter(|(tag, _)| tag == "Before")
+            .map(|(_, rect)| rect.center())
+            .collect();
+        assert_eq!(
+            still_chips,
+            [before[0]],
+            "only the alphabetic chip enters edit mode"
+        );
+
+        tick(
+            &mut app,
+            vec![
+                key(Key::A, Modifiers::COMMAND, true),
+                key(Key::A, Modifiers::COMMAND, false),
+            ],
+        );
+        for ch in "After".chars() {
+            tick(&mut app, vec![Event::Text(ch.to_string())]);
+        }
+        tick(&mut app, vec![key(Key::Enter, Modifiers::NONE, true)]);
+        assert!(
+            matches!(app.ws.actions.as_slice(), [Action::RenameTag(from, to)] if from == "Before" && to == "After")
+        );
+        app.apply_actions(&mut lib);
+        let reopened = Library::open(&root).unwrap();
+        assert_eq!(reopened.tags.starred_tags, ["After"]);
+        assert_eq!(reopened.items().len(), 2);
+        for item in reopened.items() {
+            assert_eq!(item.tags, ["After", "Keep"]);
+            assert_eq!(
+                std::fs::read(item.original_path(&root)).unwrap(),
+                b"original bytes"
+            );
+        }
+    }
     use crate::tags::TagLook;
     use egui::{Event, Modifiers, PointerButton, pos2};
 

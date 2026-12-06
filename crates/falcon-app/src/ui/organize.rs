@@ -2032,7 +2032,12 @@ impl App {
         let (sections, rest) = organize::tag_sections(&counts, &lib.metadata.tags_groups, filter);
         for sec in &sections {
             self.tag_group_header(ui, lib, Some(sec), sec.tags.len());
-            self.tag_chips(ui, lib, &sec.tags);
+            self.tag_chips(
+                ui,
+                lib,
+                ui.make_persistent_id(("tag-group", &sec.id)),
+                &sec.tags,
+            );
         }
         self.tag_group_header(ui, lib, None, rest.len());
         if rest.is_empty() && filter.is_empty() && !counts.is_empty() {
@@ -2043,14 +2048,20 @@ impl App {
             self.empty_tags_filed(ui, area);
             return;
         }
-        self.tag_chips(ui, lib, &rest);
+        self.tag_chips(ui, lib, ui.make_persistent_id("ungrouped-tags"), &rest);
     }
 
-    pub(crate) fn tag_chips(&mut self, ui: &mut Ui, lib: &Library, tags: &[(String, usize)]) {
+    pub(crate) fn tag_chips(
+        &mut self,
+        ui: &mut Ui,
+        lib: &Library,
+        section: egui::Id,
+        tags: &[(String, usize)],
+    ) {
         ui.add_space(2.0);
         tag_flow(ui, |ui| {
-            for (tag, n) in tags {
-                self.tag_chip(ui, lib, tag, *n);
+            for (position, (tag, n)) in tags.iter().enumerate() {
+                self.tag_chip(ui, lib, section.with((tag, position)), tag, *n);
             }
         });
         ui.add_space(16.0);
