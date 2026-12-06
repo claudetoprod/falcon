@@ -132,6 +132,12 @@ The installed app from `7d9f8b6a` created a new library and opened the copy that
 
 Falcon assigned **Daily Rosette** to the new folder, saved its tag and four-star rating, and found it by name. The item returned from Trash. After restart, Falcon showed nine items and seven folders. The tag view found the restored item with its original folder and rating.
 
+### Windows Eagle Compatibility (2026-12-06)
+
+Eagle 4.0.0 on the ThinkPad opened a copy of the Falcon library from the daily workflow. Eagle showed nine items, seven folders, and the three nested checkpoint folders from the Mac, Windows, and Ubuntu transfer. It also showed the new Windows folder, tag, and four-star rating for **Daily Rosette**.
+
+Eagle saved a note on **Daily Rosette**. The installed Falcon app reopened the copy and displayed the note, folder, tag, and four stars. All nine originals kept their file hashes. Item IDs, names, tags, ratings, folder assignments, and import times matched. Eagle updated modification and index times for the edited item and the unsupported sample.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
@@ -140,7 +146,7 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | --- | --- | --- |
 | Apple Silicon Mac | Internal alpha passed on macOS 27. The final package contains the app that passed daily use, Finder export, recovery, and the Eagle round trip. | Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
 | Ubuntu 24.04 x86-64 | Internal alpha passed. Clean installation, library creation and reopen, daily use on the ThinkPad, recovery, X11 and Wayland transfers, and the library exchange passed. The AppImage mounted through FUSE. | Test other distributions and older glibc versions before extending the support claim. |
-| Windows 11 x86-64 | The installed app passed library creation, import, folder edits, search, Trash, restore, and persistence after restart. The clean installation and removal, native PDF reader, and FFmpeg checks also passed. | Verify photo zoom, video playback, original export, file copies to Explorer, and the returned library in Eagle. Sign the installer for public release. |
+| Windows 11 x86-64 | The installed app passed library creation, import, folder edits, search, Trash, restore, and persistence after restart. Clean installation and removal, native PDF and FFmpeg checks, and the Eagle round trip also passed. | Verify image zoom, video playback, original export, and file copies to Explorer. Sign the installer for public release. |
 
 The common candidate is private. The public download links point to the last published release. [Published releases](https://github.com/claudetoprod/falcon/releases)
 
