@@ -467,7 +467,7 @@ impl App {
             );
         }
         if let Some(d) = resp.dnd_release_payload::<crate::app::DragItems>() {
-            self.drop_items_on_folder(ui, lib, &d.0, &child.id);
+            self.drop_items_on_folder(ui, lib, &d.ids, &child.id);
         }
         let shut = crate::organize::is_shut(child, &self.ws.org.unlocked);
         resp.context_menu(|ui| {

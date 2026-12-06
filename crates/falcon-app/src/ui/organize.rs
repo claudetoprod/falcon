@@ -1783,11 +1783,12 @@ impl App {
             return;
         };
         let order = &self.ws.order;
-        let moving: Vec<String> =
-            d.0.iter()
-                .filter(|id| order.contains(id))
-                .cloned()
-                .collect();
+        let moving: Vec<String> = d
+            .ids
+            .iter()
+            .filter(|id| order.contains(id))
+            .cloned()
+            .collect();
         if moving.is_empty() {
             return;
         }

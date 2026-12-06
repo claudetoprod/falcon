@@ -19,6 +19,8 @@ pub enum Tier {
     Grid,
     Preview,
     Full,
+    /// A small stand-in when the grid does not have a usable thumbnail.
+    Drag,
     /// A grid card larger than the grid tier's render, decoded from the
     /// original when the layout panel's Thumbnail option is Quality.
     Card,
@@ -33,6 +35,7 @@ impl Tier {
             Tier::Grid => 512,
             Tier::Preview => 1024,
             Tier::Full => crate::logic::FULL_TIER_SIDE,
+            Tier::Drag => 112,
             Tier::Card => crate::logic::CARD_TIER_SIDE,
             Tier::Original => u32::MAX,
         }
@@ -43,10 +46,36 @@ impl Tier {
             Tier::Grid => 900,
             Tier::Preview => 24,
             Tier::Full => 4,
+            Tier::Drag => 12,
             // At most 16 × 1600 × 1600 × 4 bytes, about 160 MB.
             Tier::Card => 16,
             Tier::Original => 1,
         }
+    }
+}
+
+/// Prepare the dragged item's thumbnail or a small render of its original.
+pub fn drag_job(item: &Item, root: &std::path::Path, use_thumbnail: bool) -> Job {
+    let thumbnail = use_thumbnail.then(|| item.thumbnail_path(root)).flatten();
+    let original = thumbnail.is_none();
+    let ext = item.ext.to_ascii_lowercase();
+    let raw = original && falcon_library::exif::is_raw(&ext);
+    let hdr = original && falcon_library::hdr::is_hdr(&ext);
+    let quicklook = cfg!(target_os = "macos")
+        && original
+        && !quicklook_hung(&ext)
+        && (raw || has_embedded_preview(&ext) || falcon_library::psd::handles(&ext));
+    Job {
+        key: (item.id.clone(), Tier::Drag),
+        path: thumbnail.unwrap_or_else(|| item.original_path(root)),
+        svg: original && ext == "svg",
+        quicklook,
+        tile: 0,
+        region: None,
+        raw,
+        page: 0,
+        hdr,
+        deferred: false,
     }
 }
 
@@ -489,10 +518,19 @@ fn work(shared: &Shared, tx: &std::sync::mpsc::Sender<Decoded>, ctx: &Context, q
         if gray && let Some(p) = &mut image {
             desaturate(p);
         }
+        let drag_preview = match &image {
+            Some(Pixels::Whole(img))
+                if matches!(job.key.1, Tier::Grid | Tier::Drag) && !img.size.contains(&0) =>
+            {
+                Some(drag_pixels(img))
+            }
+            _ => None,
+        };
         if tx
             .send(Decoded {
                 key: job.key,
                 image,
+                drag_preview,
                 region: job.region.is_some(),
                 gray,
                 exposure: job.hdr.then_some(exposure),
@@ -516,9 +554,22 @@ enum Pixels {
     Patch(Region, ColorImage),
 }
 
+fn drag_pixels(image: &ColorImage) -> image::RgbaImage {
+    let [w, h] = image.size;
+    let max = Tier::Drag.max_side() as usize;
+    let scale = w.max(h).max(max);
+    let (pw, ph) = ((w * max / scale).max(1), (h * max / scale).max(1));
+    image::RgbaImage::from_fn(pw as u32, ph as u32, |x, y| {
+        let x = x as usize * w / pw;
+        let y = y as usize * h / ph;
+        image::Rgba(image[(x, y)].to_srgba_unmultiplied())
+    })
+}
+
 struct Decoded {
     key: Key,
     image: Option<Pixels>,
+    drag_preview: Option<image::RgbaImage>,
     /// From a region job, which shares its key with the full tier.
     region: bool,
     /// Decoded desaturated (grayscale preview).
@@ -586,6 +637,8 @@ pub struct Loader {
     shared: Arc<Shared>,
     rx: std::sync::mpsc::Receiver<Decoded>,
     caches: HashMap<Tier, LruCache<String, TextureHandle>>,
+    /// Small CPU copies for native file drags. The texture cache is GPU only.
+    drag_previews: LruCache<String, image::RgbaImage>,
     /// Grid dimensions survive texture eviction so item geometry stays stable.
     grid_sizes: HashMap<String, [f32; 2]>,
     pending: HashSet<Key>,
@@ -646,14 +699,22 @@ impl Loader {
             let (shared, tx, ctx) = (shared.clone(), tx.clone(), ctx.clone());
             std::thread::spawn(move || work(&shared, &tx, &ctx, i == workers));
         }
-        let caches = [Tier::Grid, Tier::Preview, Tier::Full, Tier::Card]
-            .into_iter()
-            .map(|t| (t, LruCache::new(NonZeroUsize::new(t.capacity()).unwrap())))
-            .collect();
+        let caches = [
+            Tier::Grid,
+            Tier::Preview,
+            Tier::Full,
+            Tier::Card,
+            Tier::Drag,
+        ]
+        .into_iter()
+        .map(|t| (t, LruCache::new(NonZeroUsize::new(t.capacity()).unwrap())))
+        .collect();
         Loader {
             shared,
             rx,
             caches,
+            // At most 128 × 112 × 112 × 4 bytes, about 6 MiB.
+            drag_previews: LruCache::new(NonZeroUsize::new(128).unwrap()),
             grid_sizes: HashMap::new(),
             pending: HashSet::new(),
             failed: HashSet::new(),
@@ -715,6 +776,9 @@ impl Loader {
             // A decode started before `forget` would bring back the old pixels.
             if !self.pending.remove(&d.key) {
                 continue;
+            }
+            if let Some(pixels) = d.drag_preview {
+                self.drag_previews.put(d.key.0.clone(), pixels);
             }
             match d.image {
                 Some(Pixels::Whole(img)) => {
@@ -952,6 +1016,10 @@ impl Loader {
         self.caches.get_mut(&tier).unwrap().get(id)
     }
 
+    pub fn drag_preview(&mut self, id: &str) -> Option<&image::RgbaImage> {
+        self.drag_previews.get(id)
+    }
+
     /// Reads cached dimensions without changing the texture's LRU position.
     pub fn peek_size(&self, id: &str, tier: Tier) -> Option<[f32; 2]> {
         if tier == Tier::Grid {
@@ -1011,6 +1079,10 @@ impl Loader {
                             .as_ref()
                             .is_some_and(|s| s.original.id == j.key.0)
                 }
+                Tier::Drag => {
+                    self.drag_previews.contains(&j.key.0)
+                        && self.caches[&Tier::Drag].contains(&j.key.0)
+                }
                 tier => self.caches[&tier].peek(&j.key.0).is_some(),
             } && !self.stale.contains(&j.key);
             if self.failed.contains(&j.key) || self.pending.contains(&j.key) || have {
@@ -1040,6 +1112,7 @@ impl Loader {
         self.forgets += 1;
         self.forgotten.insert(id.to_string(), self.forgets);
         self.grid_sizes.remove(id);
+        self.drag_previews.pop(id);
         self.stale.retain(|k| k.0 != id);
         for (tier, c) in &mut self.caches {
             c.pop(id);
@@ -1127,6 +1200,11 @@ fn decode(
     rendered: &Rendered,
     lane: &Lane,
 ) -> Option<Pixels> {
+    let drag = job.key.1 == Tier::Drag;
+    if drag && crate::icloud::is_dataless(&job.path) {
+        // Hovering or dragging an item must not start a download.
+        return None;
+    }
     if let Some(region) = job.region
         && job.quicklook
     {
@@ -1176,7 +1254,15 @@ fn decode(
             rgba.as_raw(),
         )));
     }
-    let img = if job.hdr {
+    let img = if drag && (path_ext(&job.path) == "pdf" || pdf_compatible_ai(&job.path)) {
+        let doc = falcon_pdf::Document::open(&job.path).ok()?;
+        let page = doc.thumbnail(0, max as usize).ok()?;
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(
+            page.width.try_into().ok()?,
+            page.height.try_into().ok()?,
+            page.rgba,
+        )?)
+    } else if job.hdr {
         tone_mapped(job, max, exposure, linear)?
     } else if job.raw {
         match raw_preview(&job.path) {
@@ -1184,8 +1270,11 @@ fn decode(
             None if job.quicklook => lane.quicklook(&job.path, max)?,
             None => return None,
         }
-    } else if job.quicklook || has_embedded_preview(&path_ext(&job.path)) {
-        native_or_quicklook(&job.path, max, job.quicklook, lane)?
+    } else if job.quicklook
+        || has_embedded_preview(&path_ext(&job.path))
+        || (drag && imageio(&job.path))
+    {
+        native_or_quicklook(&job.path, max, job.quicklook, drag, lane)?
     } else if job.svg {
         let data = std::fs::read(&job.path).ok()?;
         thumbnail::render_svg(&data, Some(max)).ok()?
@@ -1410,12 +1499,20 @@ fn native_or_quicklook(
     path: &std::path::Path,
     max: u32,
     quicklook: bool,
+    bounded: bool,
     lane: &Lane,
 ) -> Option<image::DynamicImage> {
-    if imageio(path)
-        && let Ok(img) = falcon_library::imageio::decode(path)
-    {
-        return Some(img);
+    if imageio(path) {
+        let decoded = if bounded {
+            falcon_library::imageio::decode_within(path, max)
+                .ok()
+                .map(image::DynamicImage::ImageRgba8)
+        } else {
+            falcon_library::imageio::decode(path).ok()
+        };
+        if decoded.is_some() {
+            return decoded;
+        }
     }
     let ext = path_ext(path);
     let first = falcon_library::import::embedded_first(&ext);
@@ -1609,6 +1706,44 @@ mod tests {
             std::fs::write(item.info_dir(root).join("x_thumbnail.png"), b"x").unwrap();
         }
         item
+    }
+
+    #[test]
+    fn the_drag_worker_prepares_small_pictures_without_a_thumbnail() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Context::default();
+        for ext in ["svg", "psd", "pdf"] {
+            if ext == "pdf" && !cfg!(target_os = "macos") {
+                continue; // Non-Mac builds on this branch have no PDF renderer.
+            }
+            let root = dir.path().join(ext);
+            let item = special_item(&root, ext, false);
+            let original = item.original_path(&root);
+            match ext {
+                "svg" => std::fs::write(
+                    &original,
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160"><rect width="320" height="160" fill="red"/></svg>"#,
+                ).unwrap(),
+                "psd" => {
+                    write_psd(original.parent().unwrap(), "x.psd", 320, 160);
+                }
+                "pdf" => write_ai(&original, "/MediaBox [0 0 320 160]", "1 0 0 rg 0 0 320 160 re f"),
+                _ => unreachable!(),
+            }
+            let mut loader = Loader::with_workers(&ctx, 1);
+            loader.want(vec![drag_job(&item, &root, false)]);
+            until(ext, || {
+                loader.poll(&ctx);
+                loader.drag_preview(&item.id).is_some()
+            });
+            let preview = loader.drag_preview(&item.id).unwrap();
+            let (w, h) = preview.dimensions();
+            assert_eq!(w, Tier::Drag.max_side(), "{ext}");
+            assert!(h.abs_diff(w / 2) <= 1, "{ext}: {w} x {h}");
+            assert_eq!(preview.get_pixel(w / 2, h / 2).0[3], 255, "{ext}");
+            loader.forget(&item.id);
+            assert!(loader.drag_preview(&item.id).is_none());
+        }
     }
 
     #[test]
