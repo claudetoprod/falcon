@@ -625,14 +625,12 @@ fn quicklook_thumbnail(item: &mut Item, raw: &Path, thumb: &Path, max: u32) -> O
         .flatten();
     // A RAW photo's size is the camera's stated size, as Eagle records it
     // (its `rawMetas`), not the size of QuickLook's render.
-    let camera = crate::exif::is_raw(&item.ext)
-        .then(|| fs::read(raw).ok())
-        .flatten()
-        .map(|data| raw_dimensions(&data, raw, (img.width(), img.height())));
-    let (w, h) = psd
-        .or(camera)
-        .or(meta.size)
-        .unwrap_or((img.width(), img.height()));
+    let preview = (img.width(), img.height());
+    let camera = crate::exif::is_raw(&item.ext).then(|| {
+        let data = fs::read(raw).unwrap_or_default();
+        raw_dimensions(&data, preview, || meta.size)
+    });
+    let (w, h) = psd.or(camera).or(meta.size).unwrap_or(preview);
     item.width = w.into();
     item.height = h.into();
     thumbnail::write_thumbnail(img, max, thumb).ok()?;
@@ -670,7 +668,9 @@ fn embedded_thumbnail(item: &mut Item, raw: &Path, thumb: &Path, max: u32) -> Op
     let (img, size) = if crate::exif::is_raw(&item.ext) {
         let data = fs::read(raw).ok()?;
         let img = thumbnail::raw_preview(&data).ok()?;
-        let size = raw_dimensions(&data, raw, (img.width(), img.height()));
+        let size = raw_dimensions(&data, (img.width(), img.height()), || {
+            thumbnail::spotlight(raw).size
+        });
         (img, size)
     } else if matches!(item.ext.as_str(), "ai" | "ait")
         && let Some(page) = pdf_page(raw)
@@ -727,9 +727,13 @@ fn pdf_page(raw: &Path) -> Option<(DynamicImage, (u32, u32))> {
 
 /// The displayed size of a RAW photo: the camera's own pixel size, turned by
 /// the orientation. It is the largest size the file states (EXIF or TIFF
-/// tags), when that is at least the preview's; else Spotlight's; else the
-/// preview's `fallback`.
-fn raw_dimensions(data: &[u8], raw: &Path, fallback: (u32, u32)) -> (u32, u32) {
+/// tags), when that is at least the preview's. Spotlight's size follows the
+/// preview's orientation when the file has no usable size.
+fn raw_dimensions(
+    data: &[u8],
+    fallback: (u32, u32),
+    spotlight_size: impl FnOnce() -> Option<(u32, u32)>,
+) -> (u32, u32) {
     let area = |s: (u32, u32)| u64::from(s.0) * u64::from(s.1);
     let preview = area(fallback);
     // The preview is turned already, so compare its long side only.
@@ -742,16 +746,22 @@ fn raw_dimensions(data: &[u8], raw: &Path, fallback: (u32, u32)) -> (u32, u32) {
         let turned = crate::exif::orientation(data).is_some_and(|o| (5..=8).contains(&o));
         return if turned { (h, w) } else { (w, h) };
     }
-    thumbnail::spotlight(raw)
-        .size
+    spotlight_size()
         .filter(|&s| s.0.max(s.1) >= long)
+        .map(|(w, h)| {
+            let (pw, ph) = fallback;
+            if (w > h && pw < ph) || (w < h && pw > ph) {
+                (h, w)
+            } else {
+                (w, h)
+            }
+        })
         .unwrap_or(fallback)
 }
 
 #[cfg(test)]
 mod raw_size_tests {
     use super::raw_dimensions;
-    use std::path::Path;
 
     /// A little-endian TIFF whose first IFD states ImageWidth and ImageLength.
     fn tiff_stating(w: u16, h: u16) -> Vec<u8> {
@@ -771,14 +781,24 @@ mod raw_size_tests {
     fn a_quicklook_render_does_not_decide_a_raw_photos_size() {
         let data = tiff_stating(6000, 4000);
         assert_eq!(
-            raw_dimensions(&data, Path::new("/nonexistent/x.nef"), (1024, 683)),
+            raw_dimensions(&data, (1024, 683), || Some((4000, 6000))),
             (6000, 4000)
         );
         // Nothing stated: the render stays the fallback.
-        assert_eq!(
-            raw_dimensions(&[0u8; 16], Path::new("/nonexistent/x.nef"), (1024, 683)),
-            (1024, 683)
-        );
+        assert_eq!(raw_dimensions(&[], (1024, 683), || None), (1024, 683));
+    }
+
+    #[test]
+    fn spotlight_size_follows_the_raw_previews_orientation() {
+        for (preview, spotlight, expected) in [
+            ((683, 1024), (6000, 4000), (4000, 6000)),
+            ((1024, 683), (4000, 6000), (6000, 4000)),
+            ((683, 1024), (4000, 6000), (4000, 6000)),
+            ((1024, 1024), (6000, 4000), (6000, 4000)),
+            ((683, 1024), (600, 400), (683, 1024)),
+        ] {
+            assert_eq!(raw_dimensions(&[], preview, || Some(spotlight)), expected);
+        }
     }
 }
 
