@@ -22,6 +22,12 @@ The release record identifies the common commit, package hashes, systems tested,
 
 Stop feature development when all three packages pass these checks with no known crash, hang, data loss, or defect that blocks a required step. Tag that commit for the beta and hand off the packages, results, and known limitations. Until then, prioritize fixes that unblock a check. The full Eagle feature map, additional formats, and a larger plugin system remain later work. Dashboard and Search by Image stay optional.
 
+### Beta Verification (2026-12-05)
+
+The installed beta package came from commit `ffc889510512581833342c69bc525fd1325b85dc`. On macOS 27.0, the app created a library, imported seven synthetic originals, organized an item with a folder, tag, and rating, searched and filtered, restored an item from Trash, then reopened the library with its edits intact. PDF search, bundled VP9 playback, IFC geometry, byte-identical export, and Finder multi-item export also passed. A separate CLI test interrupted a real folder write with `SIGXFSZ`; all 24 baseline file hashes stayed intact, the library reopened with seven items and two folders, and a retry succeeded. A fast image-slider drag moved the window 21 points as zoom changed from 100% to 125%. This repeated twice. A slower hover kept the frame fixed.
+
+On Ubuntu 24.04.4, the same commit's `.deb` ran from an alternate dpkg root. The installed app opened the shared library, imported and assigned test assets, searched a PDF, and played bundled media. A folder retry contained the input typo `AAftefterr`, so that retry does not verify the intended name. The Mac and Ubuntu apps transferred the same library in both directions. After the Mac → Ubuntu → Mac round trip, all seven original files, item and folder IDs, tags, rating, and live or Trash state matched the baseline. The Mac Eagle check stopped at Eagle 4.0.0's first-run **No Network** dialog. No Windows installer was available for this candidate. These checks do not complete the three-platform beta or provide a three-platform signoff. The Mac package was ad hoc signed; Developer ID signing, notarization, and a macOS 12 test remain open.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
