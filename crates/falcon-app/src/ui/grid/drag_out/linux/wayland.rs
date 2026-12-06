@@ -112,7 +112,7 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                         session.primary_down = false;
                     }
                 }
-                DndEvent::DragEnded { .. } => {
+                DndEvent::DragEnded { .. } | DndEvent::ArmedDragCancelled => {
                     finished = session
                         .outgoing
                         .take()
@@ -185,12 +185,9 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     || i.key_pressed(egui::Key::Escape)
             })
         {
+            // The worker may have started the drag after poll. Keep its
+            // session until the worker reports cancellation or native completion.
             session.dnd.cancel_armed_drag();
-            finished = session
-                .outgoing
-                .take()
-                .map(|drag| drag.completed)
-                .or(finished);
         }
         set_position(ctx, position.or(session.hover));
         if session.hover.is_some() || !dropped.is_empty() || !own_paths.is_empty() {
