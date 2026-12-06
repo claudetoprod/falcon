@@ -5,6 +5,7 @@
 //! Protocol reference: <https://www.freedesktop.org/specifications/xdnd/>.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -12,14 +13,15 @@ use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ChangeWindowAttributesAux, ClientMessageEvent, ConnectionExt as _,
-    CreateWindowAux, EventMask, KeyButMask, PropMode, QueryPointerReply, SELECTION_NOTIFY_EVENT,
-    SelectionNotifyEvent, SelectionRequestEvent, Window, WindowClass,
+    CreateWindowAux, EventMask, KeyButMask, PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent,
+    SelectionRequestEvent, Window, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 use x11rb::{COPY_DEPTH_FROM_PARENT, CURRENT_TIME, NONE};
 
 mod preview;
+mod release;
 
 const VERSION: u32 = 5;
 const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -36,6 +38,11 @@ x11rb::atom_manager! {
         XdndEnter, XdndPosition, XdndStatus, XdndLeave, XdndDrop, XdndFinished,
         TARGETS, TIMESTAMP, uri_list: b"text/uri-list",
     }
+}
+
+pub(super) fn supported() -> bool {
+    static RECORD_SUPPORTED: OnceLock<bool> = OnceLock::new();
+    *RECORD_SUPPORTED.get_or_init(release::supported)
 }
 
 pub(super) fn start(
@@ -114,15 +121,8 @@ impl PendingPositions {
 
 struct Hover {
     target: Target,
-    pointer: Position,
     position: Option<Position>,
     accepted: bool,
-}
-
-impl Hover {
-    fn matches_release(&self, point: Position, target: Option<Target>) -> bool {
-        self.pointer == point && self.position == Some(point) && target == Some(self.target)
-    }
 }
 
 struct Drag {
@@ -199,6 +199,15 @@ impl Drag {
     }
 
     fn run(&mut self) -> Result<()> {
+        let monitor = release::Monitor::start(&self.conn, self.root)?;
+        let result = monitor
+            .wait_ready()
+            .and_then(|()| self.run_recorded(&monitor));
+        monitor.stop(&self.conn);
+        result
+    }
+
+    fn run_recorded(&mut self, monitor: &release::Monitor) -> Result<()> {
         let initial = self.conn.query_pointer(self.root)?.reply()?;
         if !initial.same_screen || !initial.mask.contains(KeyButMask::BUTTON1) {
             return Ok(());
@@ -216,33 +225,45 @@ impl Drag {
             return Ok(());
         }
         let mut hover = None;
+        let mut release_deadline = None;
         loop {
             if !self.events(hover.as_mut(), None)? || self.escape_pressed()? {
                 self.leave(hover.as_ref());
                 break;
+            }
+            match monitor.poll() {
+                release::Outcome::Released(point) => {
+                    preview::hide(&self.conn, self.preview.take());
+                    return self.release(hover, point);
+                }
+                release::Outcome::Canceled => {
+                    self.leave(hover.as_ref());
+                    break;
+                }
+                release::Outcome::Waiting => {}
+            }
+            if let Some(deadline) = release_deadline {
+                if Instant::now() >= deadline {
+                    self.leave(hover.as_ref());
+                    break;
+                }
+                thread::sleep(FRAME_INTERVAL);
+                continue;
             }
             let pointer = self.conn.query_pointer(self.root)?.reply()?;
             if !pointer.same_screen {
                 self.leave(hover.as_ref());
                 break;
             }
-            let point = (pointer.root_x, pointer.root_y);
             if !pointer.mask.contains(KeyButMask::BUTTON1) {
-                // QueryPointer may see motion after release. Only finish a
-                // position that we saw and sent while the button was held.
-                if let Some(hover) = hover {
-                    if hover.matches_release(point, self.target_at(&pointer)) {
-                        preview::hide(&self.conn, self.preview.take());
-                        return self.release(hover);
-                    }
-                    self.leave(Some(&hover));
-                }
-                break;
+                release_deadline = Some(Instant::now() + STATUS_TIMEOUT);
+                continue;
             }
-            let target = self.target_at(&pointer);
+            let point = (pointer.root_x, pointer.root_y);
+            let target = self.target_at(pointer.child, point);
             if hover.as_ref().map(|hover: &Hover| hover.target) != target {
                 self.leave(hover.as_ref());
-                hover = target.map(|target| self.enter(target, point));
+                hover = target.map(|target| self.enter(target));
             }
             preview::move_to(&self.conn, &mut self.preview, point);
             if let Some(hover) = &mut hover {
@@ -254,8 +275,15 @@ impl Drag {
         Ok(())
     }
 
-    fn target_at(&self, pointer: &QueryPointerReply) -> Option<Target> {
-        let mut window = pointer.child;
+    fn child_at(&self, parent: Window, point: Position) -> Window {
+        self.conn
+            .translate_coordinates(self.root, parent, point.0, point.1)
+            .ok()
+            .and_then(|cookie| cookie.reply().ok())
+            .map_or(NONE, |reply| reply.child)
+    }
+
+    fn target_at(&self, mut window: Window, point: Position) -> Option<Target> {
         // Follow the pointer past window-manager frames and toolkit children.
         for _ in 0..32 {
             if window == NONE
@@ -282,7 +310,7 @@ impl Drag {
                     version: version.min(VERSION),
                 });
             }
-            window = self.conn.query_pointer(window).ok()?.reply().ok()?.child;
+            window = self.child_at(window, point);
         }
         None
     }
@@ -304,7 +332,7 @@ impl Drag {
             .send_event(false, target.destination, EventMask::NO_EVENT, event);
     }
 
-    fn enter(&self, target: Target, point: Position) -> Hover {
+    fn enter(&self, target: Target) -> Hover {
         self.send(
             target,
             self.atoms.XdndEnter,
@@ -312,14 +340,12 @@ impl Drag {
         );
         Hover {
             target,
-            pointer: point,
             position: None,
             accepted: false,
         }
     }
 
     fn position(&mut self, hover: &mut Hover, point: Position) {
-        hover.pointer = point;
         // Status has only a sender ID. Keep one position outstanding per
         // window or proxy, even after the pointer leaves that target.
         if hover.position == Some(point) || !self.pending.begin(hover.target) {
@@ -347,19 +373,31 @@ impl Drag {
         let _ = self.conn.flush();
     }
 
-    fn release(&mut self, mut hover: Hover) -> Result<()> {
+    fn release(&mut self, hover: Option<Hover>, point: Position) -> Result<()> {
+        let Some(mut hover) = hover else {
+            return Ok(());
+        };
         let target = hover.target;
+        if self.target_at(self.child_at(self.root, point), point) != Some(target) {
+            self.leave(Some(&hover));
+            return Ok(());
+        }
         let deadline = Instant::now() + STATUS_TIMEOUT;
-        while self.pending.awaits(target) && Instant::now() < deadline {
+        loop {
             if !self.events(Some(&mut hover), None)? || self.escape_pressed()? {
                 self.leave(Some(&hover));
                 return Ok(());
             }
-            if self.pending.awaits(target) {
-                thread::sleep(FRAME_INTERVAL);
+            if !self.pending.awaits(target) && hover.position == Some(point)
+                || Instant::now() >= deadline
+            {
+                break;
             }
+            self.position(&mut hover, point);
+            self.conn.flush()?;
+            thread::sleep(FRAME_INTERVAL);
         }
-        if !self.pending.awaits(target) && hover.accepted {
+        if !self.pending.awaits(target) && hover.position == Some(point) && hover.accepted {
             self.send(
                 target,
                 self.atoms.XdndDrop,
@@ -395,6 +433,7 @@ impl Drag {
                     return Ok(false);
                 }
                 Event::DestroyNotify(event) if event.window == self.origin => return Ok(false),
+                Event::XinputHierarchy(_) => return Ok(false),
                 Event::ClientMessage(event)
                     if event.window == self.source && event.format == 32 =>
                 {
@@ -505,7 +544,7 @@ fn keycode(conn: &RustConnection, keysym: u32) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Hover, PendingPositions, Target, VERSION, file_uris};
+    use super::{PendingPositions, Target, VERSION, file_uris};
     use crate::ui::grid::drag_out::absolute_paths;
 
     #[test]
@@ -537,33 +576,6 @@ mod tests {
                 .unwrap()
                 .ends_with(b"/Assets.library/images/item.info/sample%20image.png\r\n")
         );
-    }
-
-    #[test]
-    fn releases_only_at_the_held_position_sent_to_the_same_target() {
-        let target = Target {
-            window: 1,
-            destination: 1,
-            version: VERSION,
-        };
-        let other = Target {
-            window: 2,
-            ..target
-        };
-        let mut hover = Hover {
-            target,
-            pointer: (30, 40),
-            position: Some((30, 40)),
-            accepted: true,
-        };
-        assert!(hover.matches_release((30, 40), Some(target)));
-        assert!(!hover.matches_release((31, 40), Some(target)));
-        assert!(!hover.matches_release((30, 40), Some(other)));
-        assert!(!hover.matches_release((30, 40), None));
-
-        hover.pointer = (31, 40);
-        assert!(!hover.matches_release((31, 40), Some(target)));
-        assert!(!hover.matches_release((30, 40), Some(target)));
     }
 
     #[test]

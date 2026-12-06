@@ -16,7 +16,11 @@ fn x11_window(frame: &eframe::Frame) -> Option<u32> {
 }
 
 pub(super) fn supported(frame: &eframe::Frame) -> bool {
-    x11_window(frame).is_some() || wayland::supported(frame)
+    if x11_window(frame).is_some() {
+        x11::supported()
+    } else {
+        wayland::supported(frame)
+    }
 }
 
 pub(super) fn start(
