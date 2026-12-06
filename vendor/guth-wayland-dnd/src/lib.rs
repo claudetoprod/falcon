@@ -76,8 +76,19 @@ pub enum DndEvent {
         /// Why the incoming file list was rejected.
         reason: String,
     },
+    /// An external drop was released. Its file list is still pending.
+    DropCommitted {
+        /// ID that the completed drop will carry.
+        id: u64,
+        /// Pointer position from the left edge of the surface.
+        x: f32,
+        /// Pointer position from the top edge of the surface.
+        y: f32,
+    },
     /// Files were dropped on the window.
     Dropped {
+        /// ID assigned when the drop was released.
+        id: u64,
         /// Last pointer position of the drag, from the left edge of the surface.
         x: f32,
         /// Last pointer position of the drag, from the top edge of the surface.

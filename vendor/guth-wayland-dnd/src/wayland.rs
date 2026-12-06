@@ -1047,6 +1047,7 @@ impl State {
                         return;
                     };
                 self.emit(DndEvent::Dropped {
+                    id,
                     x: x as f32,
                     y: y as f32,
                     paths,
@@ -1735,7 +1736,14 @@ impl DataDeviceHandler for State {
                     offer,
                     local,
                     _read: read,
-                })
+                });
+                if !local {
+                    self.emit(DndEvent::DropCommitted {
+                        id,
+                        x: x as f32,
+                        y: y as f32,
+                    });
+                }
             }
             Err(error) => {
                 offer.destroy();
