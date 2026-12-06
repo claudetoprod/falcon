@@ -66,6 +66,12 @@ The Windows 11 Pro test machine received the same `c838aa6b` source tree as macO
 
 After extraction on Windows, all seven original files matched the Mac baseline by SHA-256. The two folder IDs and names matched. Item IDs, tags, ratings, Trash state, and folder assignments also matched. This check used PowerShell to read the files. The Windows installer, the Falcon workflow, and the Eagle reopen remain open.
 
+### Physical Windows Package Check (2026-12-06)
+
+Windows 11 Pro built the x64 installer and portable ZIP from `c838aa6b`. The installer SHA-256 was `d84b393162dc95b4ad8e98c5f3a2620ece1040dffbbbfe793d0ffb5b6cb54839`. The ZIP SHA-256 was `e186f48cd2ff39e02d7116ce345ace4e16d720e9863aa15653ac302b075a22d7`. Both checksum checks passed. The staged and extracted program files matched. The packaged IFC worker started.
+
+The native PDF suite exercised 48 checks with `HOME` set and again with `HOME` unset. The optional large PDF fixture was absent. FFmpeg passed 40 checks against the staged installer files and again against the extracted portable files. The suite skipped its optional external media sample. The installer run on a clean account, installed app workflow, and Eagle reopen remain open.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
