@@ -768,7 +768,7 @@ Drag an item to show its thumbnail under the pointer. Inside the window, a drag 
 
 Hold the primary mouse button and move past the window edge to start a file drag. Drop the files in a file manager or another app that accepts files. Falcon offers copies of the originals on macOS, Windows, X11, and Wayland. If a PDF has no thumbnail, Falcon uses its first page when the preview is ready.
 
-On Wayland, release the button over an area that does not accept drops to cancel the drag.
+On X11, file drags require the RECORD extension and one active master pointer. On Wayland, release the button over an area that does not accept drops to cancel the drag.
 
 ## Hover preview
 

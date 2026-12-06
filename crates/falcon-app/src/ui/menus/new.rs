@@ -276,7 +276,7 @@ mod tests {
                         screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0))),
                         ..Default::default()
                     },
-                    |ui| app.draw(ui, &mut frame),
+                    |ui| eframe::App::ui(app, ui, &mut frame),
                 );
                 output.textures_delta.clear();
             };

@@ -442,6 +442,14 @@ pub(crate) fn lock(s: &Shared) -> std::sync::MutexGuard<'_, Library> {
     s.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+#[cfg(target_os = "linux")]
+impl Drop for App {
+    fn drop(&mut self) {
+        // Also join the Wayland worker if eframe unwinds before on_exit.
+        crate::ui::grid::drag_out::shutdown();
+    }
+}
+
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_state(storage);
@@ -466,7 +474,7 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         #[cfg(target_os = "linux")]
-        crate::ui::grid::drag_out::observe(frame, &ctx);
+        let native_drops = crate::ui::grid::drag_out::observe(frame, &ctx);
         crate::dialog_owner::remember(frame);
         self.plugins.detect_inline_support(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
@@ -509,14 +517,25 @@ impl eframe::App for App {
         }
         crate::vibrancy::sync_boxes(&ctx, t::p().panel, self.vibrancy_on());
         if self.lock.is_locked() {
+            #[cfg(target_os = "linux")]
+            {
+                self.imports.pending_native_drop = None;
+            }
             // Nothing but the lock screen acts while locked.
             let _ = crate::menu::take_clicks();
             self.lock_screen(ui);
         } else {
+            #[cfg(target_os = "linux")]
+            let native_drops = self.capture_native_drops(native_drops);
             self.menu_clicks(&ctx);
             #[cfg(not(target_os = "macos"))]
             self.menu_bar.show(ui);
-            self.draw(ui, frame);
+            self.draw(
+                ui,
+                frame,
+                #[cfg(target_os = "linux")]
+                native_drops,
+            );
         }
         crate::window_drag::finish_frame(&ctx);
         self.quit_dialog(&ctx);
@@ -542,7 +561,12 @@ impl eframe::App for App {
 
 impl App {
     /// One frame of the main window.
-    pub(crate) fn draw(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    fn draw(
+        &mut self,
+        ui: &mut Ui,
+        frame: &mut eframe::Frame,
+        #[cfg(target_os = "linux")] native_drops: Vec<import::ReadyNativeDrop>,
+    ) {
         let ctx = ui.ctx().clone();
         if ctx.cumulative_frame_nr() == 0 {
             // Come to the front on launch, like any Mac app.
@@ -605,11 +629,11 @@ impl App {
         // Our own items dragged out and back in must not import twice.
         self.native_drag.filter_incoming(&mut dropped);
         if !dropped.is_empty() {
-            let at = crate::drop_pos::at_drop(&ctx);
-            let dropped = self.ai_take_drop(dropped, at);
-            if !dropped.is_empty() {
-                self.drop_files(dropped, at);
-            }
+            self.drop_files(dropped, crate::drop_pos::at_drop(&ctx));
+        }
+        #[cfg(target_os = "linux")]
+        for drop in native_drops {
+            self.deliver_native_drop(drop);
         }
         self.pdf_keys(&ctx);
         self.notice_history_keys(&ctx);

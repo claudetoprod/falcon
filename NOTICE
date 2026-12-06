@@ -100,7 +100,11 @@ Third-party material:
   Falcon's download: Falcon fetches it at a pinned commit with pinned SHA-256
   hashes only when the user chooses to in Preferences.
 - guth-wayland-dnd 0.3.1 (https://crates.io/crates/guth-wayland-dnd/0.3.1)
-  supports native Wayland file drags on Linux. Its MIT license is below.
+  supports native Wayland file drags on Linux. Falcon keeps a local copy
+  that reports armed drag cancellation and identifies returning drops. The
+  upstream crate archive has SHA-256
+  a6f717a15a77db790a71bf4d11a40b20c3e6f3d4a8a960ca5b92b53ba04658ae.
+  Its MIT license is below.
 
 guth-wayland-dnd 0.3.1
 

@@ -69,12 +69,6 @@ fn source_under_pointer(source: HWND) -> bool {
     }
 }
 
-pub(super) fn absolute_paths(files: Vec<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
-    // Use the same paths for OLE and the returned-file filter. Resolving a
-    // relative path does not open the file or change its drive letter.
-    files.into_iter().map(std::path::absolute).collect()
-}
-
 fn paths(files: Vec<PathBuf>) -> Result<Vec<Vec<u16>>, String> {
     if files.is_empty() {
         return Err("there are no files to drag".into());
@@ -273,6 +267,7 @@ mod tests {
     use windows::Win32::UI::Shell::{DragQueryFileW, HDROP};
 
     use super::*;
+    use crate::ui::grid::drag_out::absolute_paths;
 
     fn read_drop_files(data: &IDataObject) -> Vec<PathBuf> {
         // SAFETY: request a movable file-drop block and release it when all names are read.

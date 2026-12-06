@@ -23,6 +23,9 @@ falcon-library = { path = "crates/falcon-library" }
 falcon-server = { path = "crates/falcon-server" }
 
 [patch.crates-io]
+# Use the local Guth source to report when the Wayland worker cancels an armed drag.
+guth-wayland-dnd = { path = "vendor/guth-wayland-dnd" }
+
 # PdfCraft v0.23.2 pins these renderer and parser forks for its tested output.
 hayro = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e" }
 hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e" }

@@ -1,29 +1,14 @@
 //! Native COPY file drags on the window's existing Wayland connection.
 
-use std::{
-    cell::RefCell,
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::{cell::RefCell, collections::HashSet, path::PathBuf};
 
 use eframe::egui::{self, Context, Pos2};
 use guth_wayland_dnd::{DndEvent, DragIcon, DropAction, FILE_TRANSFER_PATH_LIMIT, FileDnd};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
+use super::NativeFileDrop;
+
 type Completion = Box<dyn Fn(bool) + Send>;
-
-#[derive(Debug)]
-struct NativeFile(PathBuf);
-
-impl egui::DroppedFile for NativeFile {
-    fn path(&self) -> &Path {
-        &self.0
-    }
-
-    fn bytes(&self) -> Result<Vec<u8>, String> {
-        std::fs::read(&self.0).map_err(|e| e.to_string())
-    }
-}
 
 #[derive(Default)]
 enum Driver {
@@ -65,16 +50,19 @@ pub(super) fn supported(frame: &eframe::Frame) -> bool {
     is_wayland(frame) && DRIVER.with_borrow(|d| matches!(d, Driver::Attached(_)))
 }
 
-pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
-    if !is_wayland(frame) {
-        return;
+pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDrop> {
+    if ctx.viewport_id() != egui::ViewportId::ROOT || !is_wayland(frame) {
+        return Vec::new();
     }
-    let finished = DRIVER.with_borrow_mut(|driver| {
+    let (finished, drops) = DRIVER.with_borrow_mut(|driver| {
         if matches!(driver, Driver::Unattached) {
-            // The root frame stays live until eframe calls App::on_exit, which
-            // calls shutdown and joins the worker before the display is dropped.
             let wake = ctx.clone();
-            *driver = FileDnd::attach(frame, move || wake.request_repaint())
+            // SAFETY: These handles are from eframe's Linux root window, which
+            // Falcon keeps for the life of the app. eframe calls on_exit
+            // before teardown and drops App before its windows on unwind.
+            // Both paths join the worker, and Falcon keeps no other clones.
+            let dnd = unsafe { FileDnd::attach(frame, move || wake.request_repaint()) };
+            *driver = dnd
                 .map(|dnd| {
                     dnd.set_outgoing_drag_action(Some(DropAction::Copy));
                     Driver::Attached(Session {
@@ -90,16 +78,15 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                 .unwrap_or(Driver::Unavailable);
         }
         let Driver::Attached(session) = driver else {
-            return None;
+            return (None, Vec::new());
         };
         let size = ctx.viewport_rect().size() * ctx.zoom_factor();
         session.surface_size = (f64::from(size.x), f64::from(size.y));
         session.primary_down = ctx.input(|i| i.pointer.primary_down());
 
         let mut finished = None;
-        let mut dropped = Vec::new();
+        let mut drops = Vec::new();
         let mut own_paths = Vec::new();
-        let mut position = None;
         for event in session.dnd.poll() {
             match event {
                 DndEvent::DragStarted => {
@@ -112,7 +99,7 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                         session.primary_down = false;
                     }
                 }
-                DndEvent::DragEnded { .. } => {
+                DndEvent::DragEnded { .. } | DndEvent::ArmedDragCancelled => {
                     finished = session
                         .outgoing
                         .take()
@@ -136,11 +123,12 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                         .or(finished);
                     *driver = Driver::Unavailable;
                     set_position(ctx, None);
-                    return finished;
+                    return (finished, drops);
                 }
                 DndEvent::Hovered { x, y } => {
                     if !session.hovering {
-                        session.own_offer = session.outgoing.is_some();
+                        session.own_offer =
+                            session.outgoing.as_ref().is_some_and(|drag| drag.started);
                         session.hovering = true;
                     }
                     if !session.own_offer {
@@ -152,11 +140,16 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     session.hover = None;
                     session.hovering = false;
                 }
-                DndEvent::DropFailed { .. } => session.own_offer = false,
+                DndEvent::DropCommitted { id, x, y } => {
+                    drops.push(NativeFileDrop::Committed {
+                        id,
+                        position: egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()),
+                    });
+                }
                 DndEvent::Dropped {
+                    id,
                     paths,
-                    x,
-                    y,
+                    local,
                     action,
                     completion_id,
                     ..
@@ -164,14 +157,10 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     if let Some(id) = completion_id {
                         session.dnd.complete_drop(id, false);
                     }
-                    // Guth finishes a returning Copy offer before receiving
-                    // the corresponding DragEnded for the local source.
-                    let own = std::mem::take(&mut session.own_offer) || session.outgoing.is_some();
-                    if own {
+                    if local {
                         own_paths.extend(paths);
                     } else if action == DropAction::Copy {
-                        dropped.extend(paths);
-                        position = Some(egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()));
+                        drops.push(NativeFileDrop::Received { id, paths });
                     }
                 }
                 _ => {}
@@ -185,40 +174,41 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     || i.key_pressed(egui::Key::Escape)
             })
         {
+            // The worker may have started the drag after poll. Keep its
+            // session until the worker reports cancellation or native completion.
             session.dnd.cancel_armed_drag();
-            finished = session
-                .outgoing
-                .take()
-                .map(|drag| drag.completed)
-                .or(finished);
         }
-        set_position(ctx, position.or(session.hover));
-        if session.hover.is_some() || !dropped.is_empty() || !own_paths.is_empty() {
+        set_position(ctx, session.hover);
+        if session.hover.is_some() || !drops.is_empty() || !own_paths.is_empty() {
+            let native_paths: HashSet<_> = own_paths
+                .iter()
+                .chain(
+                    drops
+                        .iter()
+                        .filter_map(|drop| match drop {
+                            NativeFileDrop::Received { paths, .. } => Some(paths),
+                            NativeFileDrop::Committed { .. } => None,
+                        })
+                        .flatten(),
+                )
+                .map(PathBuf::as_path)
+                .collect();
             ctx.input_mut(|input| {
                 input
                     .raw
                     .dropped_files
-                    .retain(|file| !own_paths.iter().any(|p| file.path() == p));
+                    .retain(|file| !native_paths.contains(file.path()));
                 if session.hover.is_some() && input.raw.hovered_files.is_empty() {
                     input.raw.hovered_files.push(egui::HoveredFile::default());
                 }
-                for path in dropped {
-                    if !input
-                        .raw
-                        .dropped_files
-                        .iter()
-                        .any(|file| file.path() == path)
-                    {
-                        input.raw.dropped_files.push(Arc::new(NativeFile(path)));
-                    }
-                }
             });
         }
-        finished
+        (finished, drops)
     });
     if let Some(completed) = finished {
         completed(false);
     }
+    drops
 }
 
 fn set_position(ctx: &Context, position: Option<Pos2>) {
