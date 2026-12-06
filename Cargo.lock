@@ -2427,6 +2427,7 @@ dependencies = [
  "cap-std",
  "falcon-plugin-protocol",
  "getrandom 0.4.3",
+ "gdkx11",
  "gtk",
  "libc",
  "mime_guess",

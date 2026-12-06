@@ -119,21 +119,29 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (builder, bridge) = source.builder(&mut context, move |message| {
         let _ = page_proxy.send_event(PluginEvent::Page(message));
     });
+    #[cfg(target_os = "linux")]
+    let mut inline_window = None;
     let webview = match &window {
         Some(window) => platform::build(builder, window, proxy.clone(), &network)?,
         #[cfg(target_os = "linux")]
-        None => platform::build_inline(
-            builder,
-            inline.as_ref().expect("inline target selected"),
-            proxy.clone(),
-            &network,
-        )?,
+        None => {
+            let (webview, surface) = platform::build_inline(
+                builder,
+                inline.as_ref().expect("inline target selected"),
+                proxy.clone(),
+                &network,
+            )?;
+            inline_window = Some(surface);
+            webview
+        }
         #[cfg(not(target_os = "linux"))]
         None => unreachable!("standalone plugin requires a window"),
     };
     let mut session = Session {
         webview,
         window,
+        #[cfg(target_os = "linux")]
+        inline_window,
         #[cfg(target_os = "linux")]
         inline_bounds: None,
         #[cfg(target_os = "linux")]
@@ -179,6 +187,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 struct Session {
     webview: WebView,
     window: Option<Window>,
+    #[cfg(target_os = "linux")]
+    inline_window: Option<platform::InlineWindow>,
     #[cfg(target_os = "linux")]
     inline_bounds: Option<falcon_plugin_protocol::InlineBounds>,
     #[cfg(target_os = "linux")]
@@ -252,14 +262,16 @@ impl Session {
                 }
             }
             HostMessage::Show if matches!(self.phase, Phase::Running) => {
-                self.show()?;
+                self.show();
                 self.deliver(&message)?;
             }
             #[cfg(target_os = "linux")]
             HostMessage::InlineBounds { bounds } if self.window.is_none() => {
                 self.inline_bounds = bounds;
-                if matches!(self.phase, Phase::Running) {
-                    platform::set_inline_bounds(&self.webview, bounds)?;
+                if matches!(self.phase, Phase::Running)
+                    && let Some(window) = &self.inline_window
+                {
+                    window.set_bounds(bounds);
                 }
             }
             #[cfg(target_os = "linux")]
@@ -285,7 +297,7 @@ impl Session {
                     self.deliver(&HostMessage::ThemeChanged { dark })?;
                 }
                 self.deliver(&serde_json::json!({"type": "start"}))?;
-                self.show()?;
+                self.show();
                 self.send(&WindowMessage::Ready)?;
             }
             PageMessage::Call {
@@ -334,17 +346,16 @@ impl Session {
         }
     }
 
-    fn show(&self) -> Result<(), Box<dyn std::error::Error>> {
+    fn show(&self) {
         if let Some(window) = &self.window {
             window.set_visible(true);
             window.set_minimized(false);
             window.set_focus();
         }
         #[cfg(target_os = "linux")]
-        if self.window.is_none() {
-            platform::set_inline_bounds(&self.webview, self.inline_bounds)?;
+        if let Some(window) = &self.inline_window {
+            window.set_bounds(self.inline_bounds);
         }
-        Ok(())
     }
 
     fn deliver(&self, message: &impl Serialize) -> Result<(), Box<dyn std::error::Error>> {

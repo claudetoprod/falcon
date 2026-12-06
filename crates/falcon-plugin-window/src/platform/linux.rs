@@ -2,25 +2,39 @@ use std::io;
 use std::os::raw::c_ulong;
 
 use falcon_plugin_protocol::InlineBounds;
+use gtk::gdk;
+use gtk::glib::translate::{ToGlibPtr, from_glib_full};
+use gtk::prelude::*;
 use tao::event_loop::EventLoopProxy;
 use wry::dpi::{PhysicalPosition, PhysicalSize};
-use wry::raw_window_handle::{
-    HandleError, HasWindowHandle, RawWindowHandle, WindowHandle, XlibWindowHandle,
-};
-use wry::{Rect, WebView, WebViewBuilder};
+use wry::{WebView, WebViewBuilder, WebViewBuilderExtUnix};
 
 use super::{NetworkPolicy, PluginEvent, linux_builder, secure_linux_view};
 
 pub(crate) struct InlineTarget(c_ulong);
 
-impl HasWindowHandle for InlineTarget {
-    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        // Falcon keeps the X11 parent alive for the helper's session. If the
-        // display or the parent is lost, only this helper process can fail.
-        let handle = RawWindowHandle::Xlib(XlibWindowHandle::new(self.0));
-        // SAFETY: the handle contains an XID and no borrowed pointers. Wry
-        // uses it on the same X11 display inherited from the parent process.
-        Ok(unsafe { WindowHandle::borrow_raw(handle) })
+pub(crate) struct InlineWindow {
+    window: gtk::Window,
+    native: gdk::Window,
+    _parent: gdk::Window,
+}
+
+impl InlineWindow {
+    pub(crate) fn set_bounds(&self, bounds: Option<InlineBounds>) {
+        if let Some(bounds) = bounds.filter(|bounds| bounds.width > 0 && bounds.height > 0) {
+            let scale = f64::from(self.native.scale_factor());
+            let (x, y) = PhysicalPosition::new(bounds.x, bounds.y)
+                .to_logical::<i32>(scale)
+                .into();
+            let (width, height) = PhysicalSize::new(bounds.width, bounds.height)
+                .to_logical::<i32>(scale)
+                .into();
+            self.window.resize(width, height);
+            self.native.move_resize(x, y, width, height);
+            self.window.show_all();
+        } else {
+            self.window.hide();
+        }
     }
 }
 
@@ -39,31 +53,42 @@ pub(crate) fn inline_target() -> io::Result<Option<InlineTarget>> {
 
 pub(crate) fn build_inline<'a>(
     builder: WebViewBuilder<'a>,
-    target: &'a InlineTarget,
+    target: &InlineTarget,
     proxy: EventLoopProxy<PluginEvent>,
     network: &NetworkPolicy,
-) -> Result<WebView, Box<dyn std::error::Error>> {
-    let view = linux_builder(builder, network)
-        .with_visible(false)
-        .with_bounds(Rect {
-            position: PhysicalPosition::new(0, 0).into(),
-            size: PhysicalSize::new(1, 1).into(),
-        })
-        .build_as_child(target)?;
-    secure_linux_view(&view, &proxy);
-    let _ = proxy.send_event(PluginEvent::PolicyInstalled(Ok(())));
-    Ok(view)
-}
+) -> Result<(WebView, InlineWindow), Box<dyn std::error::Error>> {
+    let display = gdk::Display::default()
+        .and_downcast::<gdkx11::X11Display>()
+        .ok_or_else(|| io::Error::other("plugin helper has no X11 display"))?;
+    // SAFETY: the display is an X11 display. GDK returns an owned reference
+    // for a valid XID or null if Falcon has already closed its parent window.
+    let parent: Option<gdk::Window> = unsafe {
+        from_glib_full(gdkx11::ffi::gdk_x11_window_foreign_new_for_display(
+            display.to_glib_none().0,
+            target.0,
+        ))
+    };
+    let parent = parent.ok_or_else(|| io::Error::other("plugin X11 parent no longer exists"))?;
 
-pub(crate) fn set_inline_bounds(view: &WebView, bounds: Option<InlineBounds>) -> wry::Result<()> {
-    if let Some(bounds) = bounds.filter(|bounds| bounds.width > 0 && bounds.height > 0) {
-        view.set_bounds(Rect {
-            position: PhysicalPosition::new(bounds.x, bounds.y).into(),
-            size: PhysicalSize::new(bounds.width, bounds.height).into(),
-        })?;
-        view.set_visible(true)?;
-    } else {
-        view.set_visible(false)?;
-    }
-    Ok(())
+    // Host WebKit in a GTK-owned window before reparenting. A GTK wrapper
+    // around a foreign XID has no frame clock and cannot paint reliably.
+    let window = gtk::Window::new(gtk::WindowType::Popup);
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    window.add(&content);
+    let view = linux_builder(builder, network).build_gtk(&content)?;
+    secure_linux_view(&view, &proxy);
+    window.realize();
+    let native = window
+        .window()
+        .ok_or_else(|| io::Error::other("plugin GTK window was not realized"))?;
+    native.reparent(&parent, 0, 0);
+    let _ = proxy.send_event(PluginEvent::PolicyInstalled(Ok(())));
+    Ok((
+        view,
+        InlineWindow {
+            window,
+            native,
+            _parent: parent,
+        },
+    ))
 }

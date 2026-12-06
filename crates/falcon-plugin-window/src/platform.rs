@@ -119,7 +119,7 @@ fn secure_linux_view(view: &WebView, proxy: &EventLoopProxy<PluginEvent>) {
 mod linux;
 
 #[cfg(target_os = "linux")]
-pub(crate) use linux::{build_inline, inline_target, set_inline_bounds};
+pub(crate) use linux::{InlineWindow, build_inline, inline_target};
 
 #[cfg(target_os = "linux")]
 pub(crate) fn initialize_inline() -> Result<(), Box<dyn std::error::Error>> {
