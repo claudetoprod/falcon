@@ -32,7 +32,7 @@ Falcon builds and runs on 64-bit Windows, on Intel and AMD, from the same branch
 
 Video plays through the bundled FFmpeg (see [Video playback](video.md)).
 
-Windows has the same gaps as Linux: screen capture, the tray icon, global hotkeys, the share sheet, system notifications, Touch ID, the login item, transparency effects, iCloud handling, QuickLook's thumbnails, live web views and page screenshots, dragging items out of the window, opening files from the file manager and registering `eagle://` links. Open With shows the system's Open With window, and revealing several files shows only the first file in each folder.
+Windows has the same gaps as Linux: screen capture, the tray icon, global hotkeys, the share sheet, system notifications, Touch ID, the login item, transparency effects, iCloud handling, QuickLook's thumbnails, live web views and page screenshots, opening files from the file manager and registering `eagle://` links. Open With shows the system's Open With window, and revealing several files shows only the first file in each folder.
 
 Cloud AI providers can't be used: falcon-ai keeps API keys only in the macOS Keychain and has no key store elsewhere, so a key can't be saved. Local providers such as Ollama and LM Studio take no key and aren't affected.
 
@@ -725,9 +725,11 @@ When the selected items leave the grid (moved to the Trash, restored or deleted 
 
 ## Grid Drag Preview
 
-Drag an item to show its thumbnail under the pointer. When you drag two or more items, the preview shows a stack and the item count.
+Drag an item to show its thumbnail under the pointer. Inside the window, a drag with two or more items shows a stack and the item count. Falcon shows a file icon if a preview is unavailable. Falcon can make a preview from a local original in a supported format.
 
-On macOS and Windows, hold the primary mouse button and move past the window edge to start a file drag. Drop the original files in Finder, File Explorer, or another app. When a preview is unavailable, Falcon shows a file icon. Falcon can make a preview from the original if a local file has a supported format. If a PDF has no thumbnail, Falcon uses its first page when it can render the file.
+Hold the primary mouse button and move past the window edge to start a file drag. Drop the files in a file manager or another app that accepts files. Falcon offers copies of the originals on macOS, Windows, X11, and Wayland. If a PDF has no thumbnail, Falcon uses its first page when the preview is ready.
+
+On Wayland, release the button over an area that does not accept drops to cancel the drag.
 
 ## Hover preview
 

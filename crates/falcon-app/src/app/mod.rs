@@ -443,6 +443,8 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
+        #[cfg(target_os = "linux")]
+        crate::ui::grid::drag_out::shutdown();
         // Unpacked web archives don't outlive falcon.
         crate::web_archive::remove_own();
     }
@@ -457,6 +459,8 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_os = "linux")]
+        crate::ui::grid::drag_out::observe(frame, &ctx);
         crate::dialog_owner::remember(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
         // in the Dock and comes back when its icon is clicked. With the
@@ -823,11 +827,11 @@ impl App {
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
         if let Some(drag) = file_drag {
             self.start_file_drag(&ctx, frame, drag);
         }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
         drop(file_drag);
         match self.switch_to.take() {
             Some(Switch::Open(p)) => {

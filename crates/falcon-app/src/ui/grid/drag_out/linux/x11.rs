@@ -44,7 +44,7 @@ pub(super) fn start(
     origin: Window,
     files: Vec<PathBuf>,
     image: Vec<u8>,
-    completed: impl Fn() + Send + 'static,
+    completed: impl Fn(bool) + Send + 'static,
 ) -> std::result::Result<(), String> {
     let uris = file_uris(&files).ok_or("File drag-out needs absolute file paths")?;
     thread::Builder::new()
@@ -53,7 +53,7 @@ pub(super) fn start(
             if let Err(error) = Drag::new(origin, uris, &image).and_then(|mut drag| drag.run()) {
                 crate::errlog::error(&format!("Could not drag files on X11: {error}"));
             }
-            completed();
+            completed(false);
         })
         .map(|_| ())
         .map_err(|error| error.to_string())
