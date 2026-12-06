@@ -15,5 +15,8 @@ objc2-core-graphics = "0.3"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation"] }
 lopdf = { version = "0.46", default-features = false }
 
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "9888a585552d872ec94734daf064f96a0a25c41e", features = ["raster"] }
+
 [dev-dependencies]
 tempfile = "3"
