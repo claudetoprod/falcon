@@ -4,7 +4,7 @@ Falcon can import a local Eagle window plugin. Authors can distribute plugins in
 
 Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
 
-Desktop checks cover embedded Home on macOS and Ubuntu X11. Native Windows input remains an open check. [Dashboard verification](ROADMAP.md#release-status)
+Desktop checks cover embedded Home on macOS, Ubuntu X11, and Windows 11. On Windows, a mouse click selected an asset in the Falcon inspector. Tab and Enter opened another asset in the Falcon viewer. The separate Dashboard window displayed the same library and selection. [Windows Dashboard input](ROADMAP.md#windows-dashboard-input-2026-12-06)
 
 ## Search by Image
 

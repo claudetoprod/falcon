@@ -150,6 +150,10 @@ On Windows 11, the installed `7d9f8b6a` app imported a three-page PDF into an em
 
 From the reader, **Ctrl+P → Save as PDF** wrote three US Letter pages. Each page retained its heading, color, and position in the document. The output SHA-256 was `797dc50d9592bec181172cb6345064988bdbd912dfc14cbc72b4709ea623b733`. Delivery to a printer through the Windows Print Spooler remains untested.
 
+### Windows Dashboard Input (2026-12-06)
+
+The installed `7d9f8b6a` app on Windows 11 imported Dashboard `efde1ec9` from a local folder. Home showed nine recent assets from a disposable library. A mouse click on **Daily Rosette** showed its tag, folder, and four stars in the Falcon inspector. Two Tab presses moved focus to **Beta Azure**. Enter opened that image in the Falcon viewer. **Plugins → Open in New Window → Dashboard** also opened a separate window with all nine assets and the current selection.
+
 ## Release Status
 
 The internal alpha passed on Apple Silicon macOS 27, Ubuntu 24.04 x86-64, and Windows 11 x86-64. The five packages came from [candidate `7d9f8b6a`](#common-alpha-candidate-2026-12-06). Each system passed the daily library workflow, previews, original export, and recovery checks. Eagle reopened the shared library on both supported Eagle platforms.
@@ -185,7 +189,7 @@ For each platform release candidate:
 3. Interrupt a save or import, reopen the library, retry the edit, and check the original files and library records.
 4. Test each platform's viewers and desktop integrations. Reopen the same library copy in Eagle and compare its original files, tags, and folders. Sign and notarize the public Mac build before handoff.
 
-Dashboard adapts Eyestetix's Home design as an independent plugin. Falcon displayed the same 47 assets and four pins in the Mac and Ubuntu X11 test libraries. In a macOS guest, the installed build showed the inspector, opened the item menu, and honored the preview preferences. A folder assignment persisted after restart. On the Ubuntu laptop, a drop added the selected items to a sidebar folder and preserved their existing memberships. Escape canceled the drag, and the next drag succeeded. Native Windows input remains an open check. [Plugin and screenshot comparison](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original proposal](https://github.com/claudetoprod/falcon/pull/24)
+Dashboard adapts Eyestetix's Home design as an independent plugin. Falcon displayed the same 47 assets and four pins in the Mac and Ubuntu X11 test libraries. In a macOS guest, the installed build showed the inspector, opened the item menu, and honored the preview preferences. A folder assignment persisted after restart. On the Ubuntu laptop, a drop added the selected items to a sidebar folder and preserved their existing memberships. Escape canceled the drag, and the next drag succeeded. On Windows, a mouse click updated the inspector, and Tab and Enter opened a different image in the viewer. [Windows Dashboard input](#windows-dashboard-input-2026-12-06) [Plugin and screenshot comparison](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original proposal](https://github.com/claudetoprod/falcon/pull/24)
 
 ## Eagle Feature Coverage
 
