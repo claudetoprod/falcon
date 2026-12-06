@@ -119,6 +119,14 @@ Every screenshot here is the real app at work on public-domain art. The credits 
 
 ## Get started
 
+On an Apple Silicon Mac or x86-64 Linux, run the terminal installer to install the latest public release for your account.
+
+```sh
+curl -fsSL https://claudetoprod.github.io/falcon/install.sh | bash
+```
+
+The installer checks the package against the SHA-256 checksum for the same release. [Installer source](site/install.sh)
+
 **On a Mac with Apple Silicon,** [download the .dmg](https://claudetoprod.github.io/falcon/#mac), open it and drag Falcon to Applications. Falcon isn't notarised, so the first time you open it, click Open Anyway in System Settings ▸ Privacy & Security; the download page lists the other ways.
 
 **On 64-bit Windows,** [download the installer](https://claudetoprod.github.io/falcon/#windows) and run it. It installs for you alone, without admin rights. Or get the [portable .zip](https://claudetoprod.github.io/falcon/#windows-portable), unzip it anywhere and run `Falcon\falcon-app.exe`, with nothing to install. Falcon isn't code-signed, so on first run Windows SmartScreen warns you: click More info, then Run anyway. Some features aren't on Windows yet; the download page lists them.
