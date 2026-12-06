@@ -78,6 +78,16 @@ pub struct Document {
     patcher: Option<Patcher>,
 }
 
+pub(crate) fn thumbnail_from_bytes(path: &Path, bytes: &[u8], max_px: usize) -> Result<Bitmap> {
+    autoreleasepool(|_| {
+        let data = NSData::with_bytes(bytes);
+        // SAFETY: owned; the data and PDFKit document stay on this thread.
+        let doc = unsafe { PDFDocument::initWithData(PDFDocument::alloc(), &data) }
+            .ok_or_else(|| err("not a PDF this system can read"))?;
+        Document::from_pdf(doc, path, None)?.thumbnail(0, max_px)
+    })
+}
+
 impl Document {
     /// Opens a PDF. Fails cleanly for a missing file, a file that is not a
     /// PDF, and a password-protected PDF (with [`NEEDS_PASSWORD`]). Reads
@@ -102,26 +112,30 @@ impl Document {
             // SAFETY: owned; one thread (the result stays in this `Document`).
             let doc = unsafe { PDFDocument::initWithURL(PDFDocument::alloc(), &url) }
                 .ok_or_else(|| err("not a PDF this system can read"))?;
+            Self::from_pdf(doc, path, password)
+        })
+    }
+
+    fn from_pdf(doc: Retained<PDFDocument>, path: &Path, password: Option<&str>) -> Result<Self> {
+        // SAFETY: owned; one thread.
+        if unsafe { doc.isLocked() } {
+            let Some(pw) = password else {
+                return Err(err(NEEDS_PASSWORD));
+            };
             // SAFETY: owned; one thread.
-            if unsafe { doc.isLocked() } {
-                let Some(pw) = password else {
-                    return Err(err(NEEDS_PASSWORD));
-                };
-                // SAFETY: owned; one thread.
-                if !unsafe { doc.unlockWithPassword(&NSString::from_str(pw)) } {
-                    return Err(err(WRONG_PASSWORD));
-                }
+            if !unsafe { doc.unlockWithPassword(&NSString::from_str(pw)) } {
+                return Err(err(WRONG_PASSWORD));
             }
-            // SAFETY: owned; one thread.
-            let count = unsafe { doc.pageCount() };
-            Ok(Document {
-                doc,
-                count,
-                path: path.to_path_buf(),
-                password: password.map(str::to_string),
-                switched: None,
-                patcher: None,
-            })
+        }
+        // SAFETY: owned; one thread.
+        let count = unsafe { doc.pageCount() };
+        Ok(Self {
+            doc,
+            count,
+            path: path.to_path_buf(),
+            password: password.map(str::to_string),
+            switched: None,
+            patcher: None,
         })
     }
 
