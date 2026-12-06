@@ -88,9 +88,9 @@ fn native_drag_supported(frame: &eframe::Frame) -> bool {
 }
 
 #[cfg(target_os = "linux")]
-pub(crate) struct NativeFileDrop {
-    pub(crate) paths: Vec<PathBuf>,
-    pub(crate) position: Pos2,
+pub(crate) enum NativeFileDrop {
+    Committed { id: u64, position: Pos2 },
+    Received { id: u64, paths: Vec<PathBuf> },
 }
 
 #[cfg(target_os = "linux")]

@@ -13,8 +13,6 @@ use crate::icons as ic;
 use crate::locale::tr;
 use crate::logic::{self, Layout};
 use crate::theme as t;
-#[cfg(target_os = "linux")]
-use crate::ui::grid::drag_out::NativeFileDrop;
 use crate::ui::widgets::{galley, icon_button};
 
 pub(crate) mod actions;
@@ -511,10 +509,16 @@ impl eframe::App for App {
         }
         crate::vibrancy::sync_boxes(&ctx, t::p().panel, self.vibrancy_on());
         if self.lock.is_locked() {
+            #[cfg(target_os = "linux")]
+            {
+                self.imports.pending_native_drop = None;
+            }
             // Nothing but the lock screen acts while locked.
             let _ = crate::menu::take_clicks();
             self.lock_screen(ui);
         } else {
+            #[cfg(target_os = "linux")]
+            let native_drops = self.capture_native_drops(native_drops);
             self.menu_clicks(&ctx);
             #[cfg(not(target_os = "macos"))]
             self.menu_bar.show(ui);
@@ -548,7 +552,7 @@ impl App {
         &mut self,
         ui: &mut Ui,
         frame: &mut eframe::Frame,
-        #[cfg(target_os = "linux")] native_drops: Vec<NativeFileDrop>,
+        #[cfg(target_os = "linux")] native_drops: Vec<import::ReadyNativeDrop>,
     ) {
         let ctx = ui.ctx().clone();
         if ctx.cumulative_frame_nr() == 0 {
@@ -616,7 +620,7 @@ impl App {
         }
         #[cfg(target_os = "linux")]
         for drop in native_drops {
-            self.drop_files(drop.paths, Some(drop.position));
+            self.deliver_native_drop(drop);
         }
         self.pdf_keys(&ctx);
         self.notice_history_keys(&ctx);

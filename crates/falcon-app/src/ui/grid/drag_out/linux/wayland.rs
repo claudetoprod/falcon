@@ -140,10 +140,15 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDro
                     session.hover = None;
                     session.hovering = false;
                 }
+                DndEvent::DropCommitted { id, x, y } => {
+                    drops.push(NativeFileDrop::Committed {
+                        id,
+                        position: egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()),
+                    });
+                }
                 DndEvent::Dropped {
+                    id,
                     paths,
-                    x,
-                    y,
                     local,
                     action,
                     completion_id,
@@ -155,10 +160,7 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDro
                     if local {
                         own_paths.extend(paths);
                     } else if action == DropAction::Copy {
-                        drops.push(NativeFileDrop {
-                            paths,
-                            position: egui::pos2(x / ctx.zoom_factor(), y / ctx.zoom_factor()),
-                        });
+                        drops.push(NativeFileDrop::Received { id, paths });
                     }
                 }
                 _ => {}
@@ -180,7 +182,15 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) -> Vec<NativeFileDro
         if session.hover.is_some() || !drops.is_empty() || !own_paths.is_empty() {
             let native_paths: HashSet<_> = own_paths
                 .iter()
-                .chain(drops.iter().flat_map(|drop| &drop.paths))
+                .chain(
+                    drops
+                        .iter()
+                        .filter_map(|drop| match drop {
+                            NativeFileDrop::Received { paths, .. } => Some(paths),
+                            NativeFileDrop::Committed { .. } => None,
+                        })
+                        .flatten(),
+                )
                 .map(PathBuf::as_path)
                 .collect();
             ctx.input_mut(|input| {

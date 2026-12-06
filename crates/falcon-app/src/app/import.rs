@@ -3,6 +3,8 @@
 //! sidebar folder, and the background import every path ends in.
 
 use std::path::PathBuf;
+#[cfg(target_os = "linux")]
+use std::sync::{Arc, Mutex, Weak};
 
 use eframe::egui::{Pos2, Rect};
 use falcon_library::folder_import::{self, Verdict};
@@ -13,6 +15,8 @@ use crate::drop_pos::{self, Target};
 use crate::locale::{tr, tr_n, tr_nf, trf};
 use crate::logic::{self, Scope};
 use crate::theme as t;
+#[cfg(target_os = "linux")]
+use crate::ui::grid::drag_out::NativeFileDrop;
 
 /// A path's last component, for messages.
 fn display_name(path: &std::path::Path) -> String {
@@ -54,6 +58,8 @@ pub(crate) struct Imports {
     /// folder rows, to tell where a drop from Finder landed.
     pub sidebar: Option<Rect>,
     pub folder_rows: Vec<(Rect, String)>,
+    #[cfg(target_os = "linux")]
+    pub(super) pending_native_drop: Option<PendingNativeDrop>,
     /// A file dialog to show once the frame is done and the library lock
     /// is released.
     pub request: Option<Request>,
@@ -67,6 +73,44 @@ pub(crate) struct Imports {
     pub confirm_clear: bool,
     /// Items a finished batch added, to select next frame.
     pub select_after: Option<Vec<String>>,
+}
+
+#[cfg(target_os = "linux")]
+pub(super) struct PendingNativeDrop {
+    id: u64,
+    position: Pos2,
+    context: Option<NativeDropContext>,
+}
+
+#[cfg(target_os = "linux")]
+pub(super) struct ReadyNativeDrop {
+    pending: PendingNativeDrop,
+    paths: Vec<PathBuf>,
+}
+
+#[cfg(target_os = "linux")]
+struct NativeDropContext {
+    library: Option<(Weak<Mutex<falcon_library::Library>>, PathBuf)>,
+    target: Target,
+    scope_folder: Option<String>,
+    ai_target: bool,
+}
+
+#[cfg(target_os = "linux")]
+impl NativeDropContext {
+    fn matches(&self, current: &Self) -> bool {
+        let same_library = match (&self.library, &current.library) {
+            (Some((original, root)), Some((current, current_root))) => {
+                root == current_root && original.ptr_eq(current)
+            }
+            (None, None) => true,
+            _ => false,
+        };
+        same_library
+            && self.target == current.target
+            && self.scope_folder == current.scope_folder
+            && self.ai_target == current.ai_target
+    }
 }
 
 /// A walked folder with 2,000 files or more, imported only once confirmed.
@@ -170,6 +214,88 @@ impl App {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn capture_native_drops(
+        &mut self,
+        events: Vec<NativeFileDrop>,
+    ) -> Vec<ReadyNativeDrop> {
+        let mut ready = Vec::new();
+        for event in events {
+            match event {
+                NativeFileDrop::Committed { id, position } => {
+                    self.imports.pending_native_drop = Some(PendingNativeDrop {
+                        id,
+                        position,
+                        context: self.native_drop_context(position),
+                    });
+                }
+                NativeFileDrop::Received { id, paths } => {
+                    if let Some(pending) = self.imports.pending_native_drop.take_if(|p| p.id == id)
+                    {
+                        ready.push(ReadyNativeDrop { pending, paths });
+                    }
+                }
+            }
+        }
+        ready
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn deliver_native_drop(&mut self, drop: ReadyNativeDrop) {
+        let position = drop.pending.position;
+        let same_destination = drop
+            .pending
+            .context
+            .zip(self.native_drop_context(position))
+            .is_some_and(|(committed, current)| committed.matches(&current));
+        if same_destination {
+            self.drop_files(drop.paths, Some(position));
+        } else {
+            self.flash(tr("Cancelled"));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn native_drop_context(&self, position: Pos2) -> Option<NativeDropContext> {
+        let target = self.drop_file_target(Some(position));
+        let scope_folder = if matches!(target, Target::Folder(_)) {
+            None
+        } else {
+            self.scope_folders().into_iter().next()
+        };
+        let folder = match &target {
+            Target::Folder(id) => Some(id.as_str()),
+            _ => scope_folder.as_deref(),
+        };
+        let library = if let Some(shared) = &self.ws.lib {
+            let lib = lock(shared);
+            if folder.is_some_and(|id| {
+                !lib.folder_ids().contains(id)
+                    || crate::organize::hidden_folders(&lib.metadata.folders, &self.ws.org.unlocked)
+                        .contains(id)
+            }) {
+                return None;
+            }
+            Some((Arc::downgrade(shared), lib.root().to_path_buf()))
+        } else {
+            None
+        };
+        Some(NativeDropContext {
+            library,
+            target,
+            scope_folder,
+            ai_target: self.ai_drop_target(Some(position)),
+        })
+    }
+
+    fn drop_file_target(&self, at: Option<Pos2>) -> Target {
+        drop_pos::target(
+            at,
+            self.show_sidebar.then_some(self.imports.sidebar).flatten(),
+            &self.imports.folder_rows,
+        )
+    }
+
     /// Files dropped from Finder at `at`: on the grid they go into the open
     /// folder, flattened (Eagle's `onDropContainer`); on a sidebar folder,
     /// files go into it and folders are ignored (`onDropFolder`); on the
@@ -181,12 +307,7 @@ impl App {
         if paths.is_empty() {
             return;
         }
-        let target = drop_pos::target(
-            at,
-            self.show_sidebar.then_some(self.imports.sidebar).flatten(),
-            &self.imports.folder_rows,
-        );
-        match target {
+        match self.drop_file_target(at) {
             Target::Grid => self.import(paths),
             Target::Folder(id) => {
                 let (libraries, rest) = logic::split_libraries(paths);
