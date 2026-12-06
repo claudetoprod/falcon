@@ -560,6 +560,38 @@ fn smart_folders_round_trip() {
 }
 
 #[test]
+fn rejected_folder_create_leaves_no_folder_on_retry() {
+    let e = env();
+    let path = "/api/v2/folder/create";
+    e.lib
+        .lock()
+        .unwrap()
+        .set_folder_icon(&e.folder, Some("star"), Some("red"))
+        .unwrap();
+    let metadata = e.root.join("metadata.json");
+    let before = std::fs::read(&metadata).unwrap();
+    let error = e.thrown(
+        path,
+        json!({"name": "Sketches", "parent": e.folder, "iconColor": "unknown"}),
+    );
+    assert!(error.contains("unknown colour"), "{error}");
+    assert_eq!(std::fs::read(metadata).unwrap(), before);
+    assert_eq!(e.lib.lock().unwrap().all_folders().len(), 2);
+
+    let made = e.ok_post(
+        path,
+        json!({"name": "Sketches", "parent": e.folder, "description": "First draft"}),
+    );
+    let reopened = e.reopen();
+    let children = &reopened.metadata.folders[0].children;
+    assert_eq!(children.len(), 2);
+    let child = &children[1];
+    assert_eq!(child.id, made["id"].as_str().unwrap());
+    assert_eq!(child.description, "First draft");
+    assert!(child.icon.is_none() && child.icon_color.is_none());
+}
+
+#[test]
 fn item_and_folder_edits() {
     let e = env();
     assert_eq!(

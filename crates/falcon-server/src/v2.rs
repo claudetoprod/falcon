@@ -489,20 +489,9 @@ pub(crate) fn create_folder(lib: &mut Library, args: &Map<String, Value>) -> Rep
     }
     let parent = s(args, "parent").filter(|p| lib.folder_ids().contains(p));
     let color = colour(args.get("iconColor"));
-    let id = match lib.create_folder(parent, name) {
-        Ok(id) => id,
-        Err(e) => return fail(e.to_string()),
-    };
-    // The API's folder takes no icon from its parent, unlike the app's
-    // new-subfolder command.
-    let result = lib.set_folder_icon(&id, None, color).and_then(|()| {
-        match args.get("description").and_then(Value::as_str) {
-            Some(d) if !d.is_empty() => lib.set_folder_description(&id, d),
-            _ => Ok(()),
-        }
-    });
-    match result {
-        Ok(()) => folder_reply(lib, &id),
+    let description = s(args, "description").unwrap_or_default();
+    match lib.create_folder_with_details(parent, name, description, color) {
+        Ok(id) => folder_reply(lib, &id),
         Err(e) => fail(e.to_string()),
     }
 }

@@ -87,7 +87,7 @@ Read from Eagle 4.0's `app/js/api-server-v2.js` (the route table), `api-v2-playg
 | `item/setCustomThumbnail` | POST | `itemId`, `filePath` | `true`, or `false` when the item is unknown or the file can't be used | never throws |
 | `item/refreshThumbnail` | POST | `itemId` | `true` for a known item, `false` otherwise | never throws |
 | `folder/get` | GET, POST | `id`, `ids`, `isRecent`, `isSelected`, `offset`, `limit` | paged folders: the top-level tree with no filter, a flat list with one | |
-| `folder/create` | POST | `name`, `description`, `parent`, `iconColor` | the folder | `false` without a name; an unknown `parent` puts it at the root; `name too long (max 10000)` |
+| `folder/create` | POST | `name`, `description`, `parent`, `iconColor` | the folder | A missing name returns `false`. An unknown parent puts the folder at the root. An unknown color returns an error before Falcon creates the folder. Long names return `name too long (max 10000)`. |
 | `folder/update` | POST | `id`, `name`, `description`, `tags`, `iconColor`, `parent` | the folder | nothing for an unknown folder; `name too long …`, `description too long …` |
 | `smartFolder/get` | GET, POST | `id`, `ids` (POST), `offset`, `limit` | paged: the whole tree with `imageCount` on each entry, or a flat list for `id`/`ids` | |
 | `smartFolder/create` | POST | `name`, `conditions`, `description`, `icon`, `iconColor`, `parent` | `{id, name, conditions, description, icon, iconColor, children, modificationTime, imageCount}` | `name is required`, `name too long (max 10000)`, `conditions is required`, the rule errors below, `description too long (max 10000)`, `parent smart folder not found: <id>` |
