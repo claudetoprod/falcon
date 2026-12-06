@@ -552,9 +552,24 @@ impl App {
         }
     }
 
+    /// Queues a command from a control drawn under the library lock.
+    pub(crate) fn defer_draw_command(&mut self, cmd: crate::shortcuts::Command) {
+        self.shell.draw_commands.push(cmd);
+    }
+
+    pub(crate) fn run_draw_commands(&mut self, ctx: &egui::Context) {
+        let commands = std::mem::take(&mut self.shell.draw_commands);
+        if !commands.is_empty() {
+            for cmd in commands {
+                self.run_command(ctx, cmd);
+            }
+            ctx.request_repaint();
+        }
+    }
+
     /// Runs one command, from a key press or a menu click. A command that
-    /// can't act now (`menu::enabled`) does nothing. Called before the
-    /// frame locks the library, which some commands lock themselves.
+    /// cannot act now (`menu::enabled`) does nothing. Menu state and some
+    /// commands take the library lock, so this runs outside the draw lock.
     pub(crate) fn run_command(&mut self, ctx: &egui::Context, cmd: crate::shortcuts::Command) {
         use crate::shortcuts::Command as C;
         if !crate::menu::enabled(cmd, &self.menu_state(ctx)) {

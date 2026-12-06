@@ -1189,10 +1189,7 @@ impl App {
                     )
                     .clicked()
                 {
-                    self.run_command(
-                        &ui.ctx().clone(),
-                        crate::shortcuts::Command::ToggleSubfolders,
-                    );
+                    self.defer_draw_command(crate::shortcuts::Command::ToggleSubfolders);
                 }
                 ui.separator();
                 if ui

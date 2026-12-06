@@ -825,6 +825,7 @@ impl App {
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
+        self.run_draw_commands(&ctx);
         match self.switch_to.take() {
             Some(Switch::Open(p)) => {
                 self.request_switch(crate::ui::dialogs::switch_warning::Target::Open(p))

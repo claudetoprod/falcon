@@ -101,7 +101,7 @@ impl App {
         if let Some(pick) = chosen {
             egui::Popup::close_id(&ctx, id);
             match pick {
-                Pick::Command(cmd) => self.run_command(&ctx, cmd),
+                Pick::Command(cmd) => self.defer_draw_command(cmd),
                 Pick::Duplicates(range) => self.find_duplicates_in(range),
                 Pick::Document(template) => {
                     let folders = self.scope_folders();
@@ -248,6 +248,68 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sidebar_new_menu_creates_a_folder_and_accepts_its_name() {
+        use egui::{Event, Key, Modifiers, RawInput, vec2};
+        use falcon_library::Library;
+        use std::sync::{Arc, Mutex, mpsc};
+        use std::time::Duration;
+
+        let (finished, wait) = mpsc::channel();
+        let ui_thread = std::thread::spawn(move || {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("Folders.library");
+            let library = Arc::new(Mutex::new(Library::create(&path).unwrap()));
+            let ctx = egui::Context::default();
+            let cc = eframe::CreationContext::_new_kittest(ctx.clone());
+            let mut app = App::new(&cc, None, crate::app::Launch::default());
+            app.ai = Default::default();
+            app.ws = crate::app::Workspace::new(&ctx, Some(library));
+            app.welcomed = true;
+            app.tips_seen = true;
+            let mut frame = eframe::Frame::_new_kittest();
+            let mut tick = |app: &mut App, events| {
+                let mut output = ctx.run_ui(
+                    RawInput {
+                        events,
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1280.0, 800.0))),
+                        ..Default::default()
+                    },
+                    |ui| app.draw(ui, &mut frame),
+                );
+                output.textures_delta.clear();
+            };
+            tick(&mut app, vec![]);
+            let shortcut = app.shortcuts.binding(Command::NewMenu).unwrap();
+            tick(&mut app, crate::app::commands::key_events(&shortcut));
+            assert!(egui::Popup::is_id_open(&ctx, popup_id()));
+            tick(&mut app, vec![]);
+            tick(&mut app, vec![Event::Text(tr("New Folder").into())]);
+            let enter = |pressed| Event::Key {
+                key: Key::Enter,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers: Modifiers::NONE,
+            };
+            tick(&mut app, vec![enter(true)]);
+            tick(&mut app, vec![enter(false)]);
+            tick(&mut app, vec![]);
+            assert!(app.ws.renaming.is_some());
+            tick(&mut app, vec![Event::Text("Client Assets".into())]);
+            tick(&mut app, vec![enter(true)]);
+            let reopened = Library::open(&path).unwrap();
+            let folders = &reopened.metadata.folders;
+            assert_eq!(folders.len(), 1);
+            assert_eq!(folders[0].name, "Client Assets");
+            finished.send(()).unwrap();
+        });
+        if wait.recv_timeout(Duration::from_secs(10)) == Err(mpsc::RecvTimeoutError::Timeout) {
+            panic!("the New Folder menu blocked the desktop frame");
+        }
+        ui_thread.join().unwrap();
+    }
 
     #[test]
     fn duplicate_scopes_follow_the_counts() {
