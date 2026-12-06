@@ -534,6 +534,18 @@ fn generate(item: &mut Item, raw: &Path, thumb: &Path) -> Option<Analysis> {
             }
         };
     }
+    if item.ext == "pdf"
+        && let Some(img) = thumbnail::pdf_preview(raw)
+    {
+        let (w, h) = (img.width(), img.height());
+        // Keep a narrow page within the renderer's size limit after resizing.
+        thumbnail::write_thumbnail(img, max.min(w.min(h)), thumb).ok()?;
+        item.width = w.into();
+        item.height = h.into();
+        item.no_thumbnail = None;
+        item.remove_thumbnail = None;
+        return Some(Analysis::Thumbnail);
+    }
     if let Some((img, w, h)) = drawn_thumbnail(&item.ext, raw) {
         thumbnail::write_thumbnail(img, max, thumb).ok()?;
         item.width = w.into();
@@ -1735,5 +1747,41 @@ mod tests {
         assert!(embedded_only("a.key", &sketch[..sketch.len() - 5]).is_none());
         // Other formats are left alone.
         assert!(embedded_only("a.pages", &sketch).is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn poppler_previews_pdf_on_import_and_refresh() {
+        if let Err(e) = std::process::Command::new("pdftoppm").arg("-v").output() {
+            assert_eq!(e.kind(), std::io::ErrorKind::NotFound);
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("-Preview with spaces.pdf");
+        let pdf = crate::templates::Template::Ai.bytes();
+        fs::write(&source, &pdf).unwrap();
+        let mut lib = Library::create(dir.path().join("Preview.library")).unwrap();
+        let id = lib.import_file(source, &ImportOptions::default()).unwrap();
+        let item = lib.item(&id).unwrap();
+        let original = item.original_path(lib.root());
+        assert_eq!(fs::read(&original).unwrap(), pdf);
+        assert_eq!(item.width, thumbnail::QUICKLOOK_SIZE as u64);
+        assert!(item.height > 0);
+        let preview = item.thumbnail_path(lib.root()).unwrap();
+        let bytes = fs::read(&preview).unwrap();
+        assert_eq!(
+            image::guess_format(&bytes).unwrap(),
+            image::ImageFormat::WebP
+        );
+        assert_eq!(thumbnail::decode(&preview).unwrap().height(), 480);
+
+        fs::remove_file(&preview).unwrap();
+        assert!(lib.refresh_thumbnail(&id).unwrap());
+        assert_eq!(fs::read(&preview).unwrap(), bytes);
+        assert_eq!(fs::read(&original).unwrap(), pdf);
+
+        fs::write(original, b"%PDF-1.7\ninvalid file\n").unwrap();
+        assert!(lib.refresh_thumbnail(&id).is_err());
+        assert_eq!(fs::read(preview).unwrap(), bytes);
     }
 }

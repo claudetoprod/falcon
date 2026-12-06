@@ -6,9 +6,23 @@
 
 use std::fs;
 use std::path::Path;
+use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageDecoder, ImageReader, RgbaImage};
+
+#[cfg(target_os = "linux")]
+#[path = "thumbnail/poppler.rs"]
+mod platform;
+#[cfg(not(target_os = "linux"))]
+mod platform {
+    pub(crate) fn pdf_preview(_: &std::path::Path) -> Option<image::DynamicImage> {
+        None
+    }
+}
+pub(crate) use platform::pdf_preview;
 
 /// Short-side limit for ordinary images.
 pub const DEFAULT_MAX_SIDE: u32 = 320;
@@ -262,7 +276,7 @@ fn jpeg_frame_pixels(jpeg: &[u8]) -> Option<u64> {
 /// documents such as PDFs.
 pub const QUICKLOOK_SIZE: u32 = 1024;
 /// How long a QuickLook render may take.
-pub const QUICKLOOK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+pub const QUICKLOOK_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Why [`quicklook_until`] gave no picture.
 #[derive(Debug)]
@@ -278,7 +292,7 @@ pub enum QuickLookStop {
 /// Renders a preview of any file macOS QuickLook understands, with its long
 /// side at most `size`.
 pub fn quicklook(path: &Path, size: u32) -> Result<DynamicImage, ThumbError> {
-    let never = std::sync::atomic::AtomicBool::new(false);
+    let never = AtomicBool::new(false);
     quicklook_until(path, size, QUICKLOOK_TIMEOUT, &never).map_err(|stop| match stop {
         QuickLookStop::Failed(e) => e,
         QuickLookStop::TimedOut => ThumbError("QuickLook timed out".into()),
@@ -291,8 +305,8 @@ pub fn quicklook(path: &Path, size: u32) -> Result<DynamicImage, ThumbError> {
 pub fn quicklook_until(
     path: &Path,
     size: u32,
-    timeout: std::time::Duration,
-    cancel: &std::sync::atomic::AtomicBool,
+    timeout: Duration,
+    cancel: &AtomicBool,
 ) -> Result<DynamicImage, QuickLookStop> {
     let failed = |e: ThumbError| QuickLookStop::Failed(e);
     if !cfg!(target_os = "macos") {
@@ -307,37 +321,13 @@ pub fn quicklook_until(
     let out = tempfile::tempdir()
         .map_err(ThumbError::new)
         .map_err(failed)?;
-    let mut child = std::process::Command::new("qlmanage")
-        .arg("-t")
-        .arg("-s")
+    let mut cmd = Command::new("qlmanage");
+    cmd.args(["-t", "-s"])
         .arg(size.to_string())
         .arg("-o")
         .arg(out.path())
-        .arg(path)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .map_err(ThumbError::new)
-        .map_err(failed)?;
-    let deadline = std::time::Instant::now() + timeout;
-    let status = loop {
-        if let Some(s) = child.try_wait().map_err(ThumbError::new).map_err(failed)? {
-            break s;
-        }
-        let stop = if cancel.load(std::sync::atomic::Ordering::Relaxed) {
-            Some(QuickLookStop::Cancelled)
-        } else if std::time::Instant::now() > deadline {
-            Some(QuickLookStop::TimedOut)
-        } else {
-            None
-        };
-        if let Some(stop) = stop {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(stop);
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    };
+        .arg(path);
+    let status = run_renderer(cmd, timeout, cancel)?;
     let name = format!(
         "{}.png",
         path.file_name()
@@ -349,6 +339,36 @@ pub fn quicklook_until(
         return Err(failed(ThumbError("QuickLook made no preview".into())));
     }
     decode(&png).map_err(failed)
+}
+
+fn run_renderer(
+    mut cmd: Command,
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<ExitStatus, QuickLookStop> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err(QuickLookStop::Cancelled);
+    }
+    let failed = |e| QuickLookStop::Failed(ThumbError::new(e));
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(failed)?;
+    let deadline = Instant::now() + timeout;
+    let stop = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if cancel.load(Ordering::Relaxed) => break QuickLookStop::Cancelled,
+            Ok(None) if Instant::now() >= deadline => break QuickLookStop::TimedOut,
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+            Err(e) => break failed(e),
+        }
+    };
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(stop)
 }
 
 /// What Spotlight knows about a file's pixel size and duration.

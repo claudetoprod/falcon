@@ -46,7 +46,7 @@ Eagle's alias extensions import as the format they stand for, whatever macOS cal
 
 | Formats | Eagle | Falcon | Status |
 | --- | --- | --- | --- |
-| pdf | pdf.js reader inside the window | PDFKit reader inside the window: find, rotate, spreads, links, password, attachments, switchable layers shown as the document's `/Order` tree, printing with the switched layers | Done |
+| pdf | pdf.js reader inside the window | macOS has a PDFKit reader with search, rotation, spreads, links, passwords, attachments, layers, and printing. Linux uses the first page for grid thumbnails when Poppler's `pdftoppm` is on `PATH`. | Done on macOS. Grid thumbnails on Linux. |
 | txt | Editable text | Editable text with autosave | Done |
 | doc, docx, xls, xlsx, key, pages, numbers | Image of the thumbnail | QuickLook render; key falls back to the preview picture in the file, where it has one (many have none) | Done |
 | ppt, pptx, potx | High-resolution render | QuickLook, redrawn at each zoom level up to 8192 px | Partial: past 8192 px the picture stops getting sharper. macOS hands these files back only as a bitmap or as HTML, with no PDF to draw by region; the cap is accepted as a limit |
