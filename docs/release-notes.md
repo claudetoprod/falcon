@@ -15,7 +15,7 @@ Falcon for Apple Silicon Macs, 64-bit Windows and 64-bit Linux. Falcon is early 
 **First launch on a Mac.** macOS refuses Falcon at first because Apple hasn't checked it. Open System Settings ▸ Privacy & Security, scroll down and click **Open Anyway** next to the message about Falcon. On macOS 14 and earlier you can instead right-click Falcon in Applications and choose **Open**. Or run `xattr -dr com.apple.quarantine /Applications/Falcon.app` in Terminal, which also helps if macOS says Falcon is damaged. 
 **First launch on Windows.** Neither Windows download is code-signed, so Windows SmartScreen warns you the first time. Click **More info**, then **Run anyway**. Uninstalling leaves your libraries and settings alone.
 
-On Linux, both downloads open straight away.
+On Linux, APT installs the X11 libraries that Falcon needs with the Debian package.
 
 To update, download the new version and install it the same way. Falcon doesn't update itself yet.
 

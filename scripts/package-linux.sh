@@ -60,7 +60,7 @@ Package: falcon
 Version: $VERSION
 Architecture: amd64
 Maintainer: ClaudeToProd <maintainers@claudetoprod.invalid>
-Depends: libc6, libasound2t64 | libasound2
+Depends: libc6, libasound2t64 | libasound2, libxcursor1, libxi6, libxkbcommon-x11-0
 Recommends: xdg-utils, libwebkit2gtk-4.1-0 (>= 2.38)
 Section: graphics
 Priority: optional
