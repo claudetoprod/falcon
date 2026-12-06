@@ -91,7 +91,13 @@ impl App {
         let ui = &mut viewer_ui(parent, screen, "viewer");
         let p = ui.painter().clone();
         p.rect_filled(screen, 0.0, t::p().main);
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+        let height = crate::window_drag::slider_bar_height(
+            ctx,
+            screen.top(),
+            image::ZOOM_BUTTON_HEIGHT / 2.0,
+            self.modes.presenting,
+        );
+        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), height));
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         let (area, gif_bar) = self.gif_split(item, area);
 

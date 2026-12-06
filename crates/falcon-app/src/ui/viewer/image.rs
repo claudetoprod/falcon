@@ -60,6 +60,9 @@ pub(crate) struct ImageState {
 /// Side of a checkerboard square, in points.
 const CHECKER: f32 = 8.0;
 
+/// Height of the button hit areas in the zoom group.
+pub(crate) const ZOOM_BUTTON_HEIGHT: f32 = 24.0;
+
 impl App {
     /// Draws the picture `tex` (a frame of an animation, the full render or
     /// the preview) in `area` under the viewer's `bar`, with its zoom
@@ -359,10 +362,16 @@ impl App {
         // Eagle's detail toolbar: the zoom slider and its % label (a menu of
         // sizes; right-click toggles actual size and fit), Actual Size, and
         // the fit-to-edge toggle.
+        let zoom_cy = crate::window_drag::slider_y(
+            ui.ctx(),
+            bar,
+            ZOOM_BUTTON_HEIGHT / 2.0,
+            self.modes.presenting,
+        );
         let mut x = right - 30.0;
         if ui
             .put(
-                Rect::from_center_size(Pos2::new(x, cy), vec2(40.0, 24.0)),
+                Rect::from_center_size(Pos2::new(x, zoom_cy), vec2(40.0, ZOOM_BUTTON_HEIGHT)),
                 egui::Button::new(tr("Fit")).selected(self.image.edge),
             )
             .on_hover_text(t_edge)
@@ -373,7 +382,7 @@ impl App {
         x -= 48.0;
         if ui
             .put(
-                Rect::from_center_size(Pos2::new(x, cy), vec2(40.0, 24.0)),
+                Rect::from_center_size(Pos2::new(x, zoom_cy), vec2(40.0, ZOOM_BUTTON_HEIGHT)),
                 egui::Button::new("1:1"),
             )
             .on_hover_text(t_actual)
@@ -383,7 +392,7 @@ impl App {
         }
         x -= 50.0;
         let label = ui.put(
-            Rect::from_center_size(Pos2::new(x, cy), vec2(50.0, 24.0)),
+            Rect::from_center_size(Pos2::new(x, zoom_cy), vec2(50.0, ZOOM_BUTTON_HEIGHT)),
             egui::Button::new(
                 egui::RichText::new(format!("{:.0}%", scale * 100.0))
                     .font(mono(12.0))
@@ -421,7 +430,7 @@ impl App {
                 logic::ViewZoom::Fit
             });
         }
-        let (hit, slider_zoom) = image_zoom_slider(ui, label.rect.left(), cy, scale);
+        let (hit, slider_zoom) = image_zoom_slider(ui, label.rect.left(), zoom_cy, scale);
         if let Some(new) = slider_zoom {
             picked = Some(new);
         }
@@ -691,8 +700,8 @@ pub(crate) fn paint_trail(painter: &egui::Painter, g: &Gesture) {
 
 fn image_zoom_slider(ui: &mut Ui, label_left: f32, cy: f32, scale: f32) -> (Rect, Option<f32>) {
     let hit = Rect::from_min_max(
-        Pos2::new(label_left - 110.0, cy - 9.0),
-        Pos2::new(label_left - 1.0, cy + 9.0),
+        Pos2::new(label_left - 110.0, cy - crate::window_drag::SLIDER_HALF),
+        Pos2::new(label_left - 1.0, cy + crate::window_drag::SLIDER_HALF),
     );
     let (lo, hi) = logic::SLIDER_RANGE;
     let fraction = (logic::zoom_slider_pos(scale) - lo) / (hi - lo);

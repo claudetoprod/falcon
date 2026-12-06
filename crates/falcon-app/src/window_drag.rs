@@ -1,6 +1,14 @@
-//! AppKit can start a window drag over controls in a full-size content view.
+//! AppKit starts a window drag from the title bar strip at the top of a
+//! full-size content view, also over controls that egui draws there. Thus
+//! the zoom sliders stay below that strip, which `NSWindow.contentLayoutRect`
+//! gives on macOS. Other systems have no such strip.
 
 use eframe::egui::{Context, Id, Rect, Ui, ViewportId};
+
+use crate::theme as t;
+
+/// Half the height of the image viewer slider hit box.
+pub(crate) const SLIDER_HALF: f32 = 9.0;
 
 fn slider_key() -> Id {
     Id::unique("titlebar zoom slider")
@@ -8,6 +16,10 @@ fn slider_key() -> Id {
 
 fn drawing_key() -> Id {
     slider_key().with("drawing")
+}
+
+fn strip_key() -> Id {
+    Id::unique("native titlebar strip")
 }
 
 pub(crate) fn register_slider(ui: &Ui, rect: Rect) {
@@ -40,104 +52,136 @@ pub(crate) fn slider_owns_press(ctx: &Context) -> bool {
         })
 }
 
+/// The bottom of the native drag strip in the main window, in egui points
+/// from the top of the window. It is zero when there is no visible strip.
+fn strip_bottom(ctx: &Context, presenting: bool) -> f32 {
+    // The presentation toolbar already sits above the visible window.
+    if presenting || ctx.viewport_id() != ViewportId::ROOT {
+        return 0.0;
+    }
+    ctx.data(|data| data.get_temp(strip_key())).unwrap_or(0.0)
+}
+
+/// The center of the zoom controls, clear of any native drag strip.
+pub(crate) fn slider_y(ctx: &Context, bar: Rect, half: f32, presenting: bool) -> f32 {
+    clear_y(bar.center().y, strip_bottom(ctx, presenting), half)
+}
+
+/// The height of a bar that fits the zoom controls below the native strip.
+pub(crate) fn slider_bar_height(ctx: &Context, top: f32, half: f32, presenting: bool) -> f32 {
+    bar_height(top, strip_bottom(ctx, presenting), half)
+}
+
+fn clear_y(center: f32, strip: f32, half: f32) -> f32 {
+    if strip > 0.0 {
+        center.max(strip + half)
+    } else {
+        center
+    }
+}
+
+fn bar_height(top: f32, strip: f32, half: f32) -> f32 {
+    if strip > 0.0 {
+        t::BAR_HEIGHT.max(strip - top + 2.0 * half)
+    } else {
+        t::BAR_HEIGHT
+    }
+}
+
 #[cfg(target_os = "macos")]
-pub(crate) use macos::Monitor;
+pub(crate) use macos::Titlebar;
 
 #[cfg(target_os = "macos")]
 mod macos {
-    use std::cell::Cell;
-    use std::ptr::NonNull;
-    use std::rc::Rc;
-
-    use block2::RcBlock;
-    use eframe::egui::pos2;
-    use objc2::MainThreadMarker;
+    use eframe::egui::{Context, ViewportId};
     use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2_app_kit::{NSEvent, NSEventMask, NSEventType, NSView, NSWindow, NSWindowStyleMask};
+    use objc2_app_kit::{NSView, NSWindow};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-    pub(crate) struct Monitor {
-        token: Retained<AnyObject>,
+    /// The main window, to read the area under its title bar each frame.
+    pub(crate) struct Titlebar {
+        view: Retained<NSView>,
         window: Retained<NSWindow>,
-        disabled: Rc<Cell<bool>>,
     }
 
-    impl Monitor {
+    impl Titlebar {
         pub(crate) fn install(cc: &eframe::CreationContext<'_>) -> Option<Self> {
             let RawWindowHandle::AppKit(handle) = cc.window_handle().ok()?.as_raw() else {
                 return None;
             };
-            let mtm = MainThreadMarker::new()?;
             // SAFETY: the handle identifies winit's live view on the main thread.
             let view: Retained<NSView> =
                 unsafe { Retained::retain(handle.ns_view.as_ptr().cast()) }?;
             let window = view.window()?;
-            let target = window.clone();
-            let ctx = cc.egui_ctx.clone();
-            let slider_pressed = Cell::new(false);
-            let disabled = Rc::new(Cell::new(false));
-            let disabled_for_slider = disabled.clone();
-            let handler = RcBlock::new(move |event: NonNull<NSEvent>| {
-                // SAFETY: AppKit calls local monitors on the main thread with a live event.
-                let input = unsafe { event.as_ref() };
-                let over_slider = input.window(mtm).as_deref() == Some(&*target)
-                    && super::slider(&ctx).is_some_and(|rect| {
-                        let point = view.convertPoint_fromView(input.locationInWindow(), None);
-                        // Winit uses this flipped view and sends these same coordinates to egui.
-                        let scale = target.backingScaleFactor() as f32 / ctx.pixels_per_point();
-                        rect.contains(pos2(point.x as f32 * scale, point.y as f32 * scale))
-                    });
-                match input.r#type() {
-                    NSEventType::LeftMouseDown => slider_pressed.set(over_slider),
-                    NSEventType::LeftMouseUp => slider_pressed.set(false),
-                    _ => {}
-                }
-                if over_slider || slider_pressed.get() {
-                    if target.isMovable() && is_normal_window(&target) {
-                        target.setMovable(false);
-                        disabled_for_slider.set(true);
-                    }
-                } else {
-                    restore_movement(&target, &disabled_for_slider);
-                }
-                event.as_ptr()
-            });
-            // SAFETY: the block returns the original live event to AppKit.
-            let token = unsafe {
-                NSEvent::addLocalMonitorForEventsMatchingMask_handler(
-                    NSEventMask::MouseMoved | NSEventMask::LeftMouseDown | NSEventMask::LeftMouseUp,
-                    &handler,
-                )
-            }?;
-            Some(Self {
-                token,
-                window,
-                disabled,
-            })
+            Some(Self { view, window })
+        }
+
+        /// Records where the native drag strip ends for this frame.
+        pub(crate) fn publish(&self, ctx: &Context) {
+            if ctx.viewport_id() != ViewportId::ROOT {
+                return;
+            }
+            // The unobscured area, in window coordinates, converted to the
+            // view that winit sends to egui.
+            let layout = self
+                .view
+                .convertRect_fromView(self.window.contentLayoutRect(), None);
+            let top = if self.view.isFlipped() {
+                layout.origin.y
+            } else {
+                self.view.bounds().size.height - layout.origin.y - layout.size.height
+            };
+            let scale = self.window.backingScaleFactor() as f32 / ctx.pixels_per_point();
+            let bottom = (top as f32 * scale).max(0.0);
+            ctx.data_mut(|data| data.insert_temp(super::strip_key(), bottom));
         }
     }
+}
 
-    impl Drop for Monitor {
-        fn drop(&mut self) {
-            // SAFETY: this is the AppKit monitor returned at installation.
-            unsafe { NSEvent::removeMonitor(&self.token) };
-            restore_movement(&self.window, &self.disabled);
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sliders_move_below_the_native_strip_only_when_it_covers_them() {
+        assert_eq!(clear_y(24.0, 0.0, 8.0), 24.0, "no strip");
+        assert_eq!(clear_y(24.0, 16.0, 8.0), 24.0, "a short strip");
+        assert_eq!(clear_y(24.0, 28.0, 8.0), 36.0);
+        assert_eq!(bar_height(0.0, 0.0, SLIDER_HALF), t::BAR_HEIGHT);
+        assert_eq!(bar_height(0.0, 28.0, SLIDER_HALF), t::BAR_HEIGHT);
+        assert_eq!(bar_height(0.0, 40.0, SLIDER_HALF), 58.0);
+
+        let grid_half = crate::ui::toolbar::GRID_ZOOM_CONTROLS_HALF;
+        let grid_height = bar_height(0.0, 28.0, grid_half);
+        let grid_center = clear_y(grid_height / 2.0, 28.0, grid_half);
+        assert_eq!(grid_center - grid_half, 28.0);
+        assert_eq!(grid_center + grid_half, grid_height);
+
+        let viewer_half = crate::ui::viewer::image::ZOOM_BUTTON_HEIGHT / 2.0;
+        let viewer_height = bar_height(0.0, 32.0, viewer_half);
+        let viewer_center = clear_y(viewer_height / 2.0, 32.0, viewer_half);
+        assert_eq!(viewer_center - viewer_half, 32.0);
+        assert_eq!(viewer_center + viewer_half, viewer_height);
     }
 
-    fn is_normal_window(window: &NSWindow) -> bool {
-        let style = window.styleMask();
-        // Winit also removes Resizable in its simple fullscreen mode.
-        style.contains(NSWindowStyleMask::Resizable)
-            && !style.contains(NSWindowStyleMask::FullScreen)
-    }
-
-    fn restore_movement(window: &NSWindow, disabled: &Cell<bool>) {
-        // Keep the pending restore for the first eligible event after fullscreen.
-        if disabled.get() && is_normal_window(window) {
-            window.setMovable(true);
-            disabled.set(false);
-        }
+    #[test]
+    fn the_presentation_toolbar_stays_above_the_window() {
+        let ctx = Context::default();
+        let height = t::BAR_HEIGHT;
+        let bar = Rect::from_min_max(
+            eframe::egui::pos2(0.0, -height),
+            eframe::egui::pos2(400.0, 0.0),
+        );
+        assert_eq!(slider_y(&ctx, bar, SLIDER_HALF, true), -height / 2.0);
+        assert_eq!(
+            slider_bar_height(&ctx, bar.top(), SLIDER_HALF, true),
+            height
+        );
+        ctx.data_mut(|data| data.insert_temp(strip_key(), 36.0_f32));
+        assert_eq!(slider_y(&ctx, bar, SLIDER_HALF, true), -height / 2.0);
+        assert_eq!(
+            slider_bar_height(&ctx, bar.top(), SLIDER_HALF, true),
+            height
+        );
     }
 }

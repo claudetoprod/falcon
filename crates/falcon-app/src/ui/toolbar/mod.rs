@@ -18,7 +18,11 @@ use crate::shortcuts::Command;
 use crate::theme::{self as t, font};
 use crate::ui::grid::GRID_PAD_X;
 use crate::ui::sidebar::smart_name;
-use crate::ui::widgets::{galley, icon, icon_button, window_drag, zoom_slider};
+use crate::ui::widgets::{ICON_BUTTON_SIDE, galley, icon, icon_button, window_drag, zoom_slider};
+
+/// Half the height of the slider group, including the two zoom buttons.
+pub(crate) const GRID_ZOOM_CONTROLS_HALF: f32 = ICON_BUTTON_SIDE / 2.0;
+
 /// Whether the toolbar title adds "Search results (N)": while a search or
 /// a filter narrows the view, except on the All Tags page (whose search
 /// filters tags, not items), as in Eagle.
@@ -194,10 +198,12 @@ impl App {
             );
         }
 
-        // Zoom slider between the title and the icons.
+        // Zoom slider between the title and the icons, below the native
+        // drag strip of the macOS title bar.
         let zx = (bar.left() + 237.0).max(title_end + 30.0);
         if zx + 130.0 < icons_left {
-            grid_zoom_slider(ui, Pos2::new(zx, cy), &mut self.tile);
+            let zy = crate::window_drag::slider_y(ui.ctx(), bar, GRID_ZOOM_CONTROLS_HALF, false);
+            grid_zoom_slider(ui, Pos2::new(zx, zy), &mut self.tile);
         }
         ui.painter().hline(
             bar.x_range(),
@@ -580,6 +586,9 @@ impl App {
     }
 }
 
+/// Half the height of the grid zoom slider's hit box.
+const GRID_SLIDER_HALF: f32 = 8.0;
+
 fn grid_zoom_slider(ui: &mut Ui, center: Pos2, tile: &mut f32) {
     let minus = icon_button(ui, center, ic::MINUS, 13.0, true, "");
     if minus.clicked() {
@@ -590,8 +599,8 @@ fn grid_zoom_slider(ui: &mut Ui, center: Pos2, tile: &mut f32) {
         *tile = (*tile + 20.0).min(TILE_MAX);
     }
     let hit = Rect::from_min_max(
-        Pos2::new(minus.rect.right() + 1.0, center.y - 8.0),
-        Pos2::new(plus.rect.left() - 1.0, center.y + 8.0),
+        Pos2::new(minus.rect.right() + 1.0, center.y - GRID_SLIDER_HALF),
+        Pos2::new(plus.rect.left() - 1.0, center.y + GRID_SLIDER_HALF),
     );
     let span = TILE_MAX - TILE_MIN;
     if let Some(fraction) = zoom_slider(ui, hit, "zoom", (*tile - TILE_MIN) / span, 7.0) {

@@ -34,6 +34,8 @@ pub(crate) fn icon(ui: &Ui, center: Pos2, glyph: &str, size: f32, color: Color32
         .text(center, Align2::CENTER_CENTER, glyph, font(size), color);
 }
 
+pub(crate) const ICON_BUTTON_SIDE: f32 = 26.0;
+
 /// A bare icon button, as in Eagle's toolbars.
 pub(crate) fn icon_button(
     ui: &mut Ui,
@@ -43,7 +45,7 @@ pub(crate) fn icon_button(
     enabled: bool,
     tip: &str,
 ) -> Response {
-    let rect = Rect::from_center_size(center, Vec2::splat(26.0));
+    let rect = Rect::from_center_size(center, Vec2::splat(ICON_BUTTON_SIDE));
     let resp = ui.interact(
         rect,
         ui.scope_id().with(("icon", glyph, center.x as i32)),

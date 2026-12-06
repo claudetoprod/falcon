@@ -77,7 +77,7 @@ pub struct App {
     pub(crate) copied_tags: Option<Vec<String>>,
     pub(crate) native_drag: crate::ui::grid::drag_out::NativeDrag,
     #[cfg(target_os = "macos")]
-    _window_drag_monitor: Option<crate::window_drag::Monitor>,
+    titlebar: Option<crate::window_drag::Titlebar>,
     /// Background downloads of iCloud originals (`icloud.rs`).
     pub(crate) fetches: crate::icloud::Fetches,
     /// Open With lists by extension (`open_with.rs`).
@@ -260,7 +260,7 @@ impl App {
             copied_tags: None,
             native_drag: Default::default(),
             #[cfg(target_os = "macos")]
-            _window_drag_monitor: crate::window_drag::Monitor::install(cc),
+            titlebar: crate::window_drag::Titlebar::install(cc),
             imports: Default::default(),
             link_import: Default::default(),
             page_shots: Default::default(),
@@ -516,6 +516,10 @@ impl eframe::App for App {
             self.hover_media.stop_all();
         }
         crate::vibrancy::sync_boxes(&ctx, t::p().panel, self.vibrancy_on());
+        #[cfg(target_os = "macos")]
+        if let Some(titlebar) = &self.titlebar {
+            titlebar.publish(&ctx);
+        }
         if self.lock.is_locked() {
             #[cfg(target_os = "linux")]
             {
@@ -782,7 +786,13 @@ impl App {
                     self.viewer(ui, lib, screen);
                 }
                 if self.ws.viewer.is_none() {
-                    let bar = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+                    let height = crate::window_drag::slider_bar_height(
+                        &ctx,
+                        full.top(),
+                        crate::ui::toolbar::GRID_ZOOM_CONTROLS_HALF,
+                        false,
+                    );
+                    let bar = Rect::from_min_size(full.min, vec2(full.width(), height));
                     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(bar));
                     self.toolbar(&mut top, lib);
                     if !self.show_inspector {
