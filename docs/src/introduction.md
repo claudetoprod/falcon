@@ -22,7 +22,7 @@ Falcon handles exactly Eagle's set of file formats. [FORMATS.md](https://github.
 - Import with thumbnails and colour palettes, folders with their structure, paste, drag and drop, and screen capture.
 - Folders, tags with a tag picker, smart folders, Quick Access, ratings, notes, undo and batch editing.
 - Keyword, filter and colour search, with marquee selection in four layouts.
-- Viewers for images at full resolution, video (with an FFmpeg fallback that includes AV1), audio, fonts, a text editor, PDFs with reader tools on macOS and Linux, interactive 3D models with textures, normal, bump and emissive maps and transparency, full IFC through web-ifc, PSD and AI at full resolution, and live web pages and MHTML.
+- Viewers for images at full resolution, video (with an FFmpeg fallback that includes AV1), audio, fonts, a text editor, PDFs with reader tools on macOS, Linux, and Windows, interactive 3D models with textures, normal, bump and emissive maps and transparency, full IFC through web-ifc, PSD and AI at full resolution, and live web pages and MHTML.
 - Preferences panes, the interface in eight languages (machine-written, waiting for a native read), sound effects, Actions, and Export in Format.
 - The local HTTP API and the command-line tool.
 
@@ -49,7 +49,7 @@ This builds the API docs with `cargo doc` and serves the book at <http://localho
 | `falcon-app` | The desktop app, built with egui |
 | `falcon-video` | Probing, decoding and playing video through AVFoundation, falling back to `falcon-ffmpeg` |
 | `falcon-ffmpeg` | The fallback video decoder and player over an LGPL FFmpeg opened at run time (see [Video playback](video.md)) |
-| `falcon-pdf` | PDF pages, text, search, selection and print through PdfCraft v0.23.2 on macOS and Linux |
+| `falcon-pdf` | PDF pages, text, search, selection and print through PdfCraft v0.23.2 on macOS, Linux, and Windows |
 | `falcon` | Command-line tool: `new`, `import`, `folder`, `info`, `backup`, `export`, `import-pack`, `serve` |
 
 Build a launchable `Falcon.app` with `scripts/bundle.sh`.

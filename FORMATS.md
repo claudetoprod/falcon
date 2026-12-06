@@ -37,7 +37,7 @@ Eagle's alias extensions import as the format they stand for, whatever macOS cal
 | Formats | Eagle | Falcon | Status |
 | --- | --- | --- | --- |
 | psd, psdt, psb | High-resolution render | The file's merged image decoded by falcon at full resolution, in colour through its ICC profile; QuickLook when it has none (Maximize Compatibility off) | Done |
-| ai, ait | High-resolution render | On macOS, PdfCraft draws the visible region of the first page of a PDF-compatible file. QuickLook draws PostScript-only files up to its preview limit. On macOS and Linux, the thumbnail can use the first PDF page. An embedded PostScript preview can supply the thumbnail when available. | Region renders on macOS |
+| ai, ait | High-resolution render | On macOS, PdfCraft draws the visible region of the first page of a PDF-compatible file. QuickLook draws PostScript-only files up to its preview limit. On macOS, Linux, and Windows, the thumbnail can use the first PDF page. An embedded PostScript preview can supply the thumbnail when available. | Region renders on macOS |
 | eps | Image of the thumbnail (dropped on macOS 13+) | QuickLook render (macOS 14+ has no EPS renderer), else the preview in the file: a DOS header's TIFF, a `%%BeginPreview` bitmap or an `%AI7_Thumbnail` block. An EPS with none gets no thumbnail (falcon has no PostScript interpreter, see the end of this file) | Partial |
 | af, afdesign, afphoto, afpub | Image of the thumbnail | Falcon reads the embedded PNG preview. Real af and afdesign samples produced thumbnails on macOS. | Done |
 | xd, sketch, fig, c4d, blend, clip, skp, dwg, prd, cdr, skt, pxd, graffle, mindnode, xmind, eddx, emmx, indd, indt, idml | Image of the thumbnail | QuickLook render where the app's generator is installed; sketch, xmind, indd, indt, idml, blend, skp and dwg fall back to the preview picture in the file, where it has one (not a zstd-compressed blend) | Done |
@@ -46,7 +46,7 @@ Eagle's alias extensions import as the format they stand for, whatever macOS cal
 
 | Formats | Eagle | Falcon | Status |
 | --- | --- | --- | --- |
-| pdf | pdf.js reader inside the window | macOS and Linux share the PdfCraft reader. It supports search, text selection, rotation, spreads, links, passwords, attachments, layers, and print. On both platforms, the grid can show the first page. On Windows, use Open in Default App. | Reader on macOS and Linux |
+| pdf | pdf.js reader inside the window | macOS, Linux, and Windows share the PdfCraft reader. It supports search, text selection, rotation, spreads, links, passwords, attachments, layers, and print. The grid can show the first page. | Implemented on all three platforms. Windows desktop checks remain open. |
 | txt | Editable text | Editable text with autosave | Done |
 | doc, docx, xls, xlsx, key, pages, numbers | Image of the thumbnail | QuickLook render; key falls back to the preview picture in the file, where it has one (many have none) | Done |
 | ppt, pptx, potx | High-resolution render | QuickLook, redrawn at each zoom level up to 8192 px | Partial: past 8192 px the picture stops getting sharper. macOS hands these files back only as a bitmap or as HTML, with no PDF to draw by region; the cap is accepted as a limit |

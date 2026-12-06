@@ -14,7 +14,7 @@ Statuses: **Done** works as in Eagle. **Partial** exists but is missing options 
 
 Eleven rows carry the label **Not wanted (user decision)**. Seven rows carry the label **Accepted difference (user decision)**. The Partial row covers Windows and Linux support. The totals summarize the macOS code review against Eagle. Individual online and plugin rows also reflect later work. For desktop test results and release criteria, see the [release roadmap](ROADMAP.md#release-status).
 
-**2026-12-05.** The PDFKit entries describe the earlier Mac reader. Falcon now uses PdfCraft for the shared reader on macOS and Linux. See the [shared PDF reader](ROADMAP.md#shared-pdf-reader) for current features and platform checks.
+**2026-12-05.** The PDFKit entries describe the earlier Mac reader. Falcon now uses PdfCraft for the shared reader on macOS, Linux, and Windows. See the [shared PDF reader](ROADMAP.md#shared-pdf-reader) for current features and platform checks.
 
 ## Fix first
 
