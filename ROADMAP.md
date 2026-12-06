@@ -41,6 +41,14 @@ A further test stopped a tag rename after Falcon wrote the first of 1,000 item r
 
 Windows and Linux can use the same library and recovery checks. Record platform-specific viewer and desktop results on the commit tested. When reviewing contributions, use the [contribution guide](CONTRIBUTING.md) to distinguish a bug in these workflows from a proposal that expands the product.
 
+## Linux Release Checks
+
+Build the Linux desktop app and CLI from the same commit as the Mac candidate. Open a copy of the same library on both systems. Check that originals, tags, folders, and previews survive import, edits, export, and reopen. Run the recovery tests on Linux. Use the shared Rust implementation for changes to the library or user interface.
+
+Test each Linux integration through the action that needs it. This includes document previews, media playback, the file manager, and plugin windows. Test the packaged binaries and their bundled FFmpeg libraries on a supported Linux distribution before release.
+
+On Ubuntu 24.04 x86-64, the desktop app at `fc68c4c3` opened a 47-item library on a private display. It opened an original image from the grid, returned to the grid, and quit normally. The Mac and Linux CLIs also exchanged an Eaglepack in both directions. The original JPEG, its preview, and its Unicode tags and folder name survived both transfers.
+
 ## Left
 
 No local feature in [PARITY.md](PARITY.md) is missing or partly done. What follows is the accepted differences from Eagle, by theme, and the checks and work still open.
