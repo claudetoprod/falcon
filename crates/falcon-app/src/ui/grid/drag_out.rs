@@ -172,8 +172,7 @@ impl App {
         frame: &eframe::Frame,
         drag: FileDrag,
     ) {
-        #[cfg(target_os = "windows")]
-        let drag = match windows::absolute_paths(drag.files) {
+        let drag = match absolute_paths(drag.files) {
             Ok(files) => FileDrag { files, ..drag },
             Err(error) => {
                 let error = error.to_string();
@@ -198,6 +197,13 @@ impl App {
             self.flash_error(trf("Could not drag out: {error}", &[("error", &error)]));
         }
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+fn absolute_paths(files: Vec<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
+    // Export and track the same paths when the library root is relative.
+    // Making a path absolute does not open the file.
+    files.into_iter().map(std::path::absolute).collect()
 }
 
 fn outgoing_items<'a>(

@@ -470,6 +470,7 @@ fn keycode(conn: &RustConnection, keysym: u32) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::file_uris;
+    use crate::ui::grid::drag_out::absolute_paths;
 
     #[test]
     fn formats_every_original_as_an_escaped_file_uri() {
@@ -487,6 +488,18 @@ mod tests {
         assert_eq!(
             file_uris(&[non_utf8.into()]).unwrap(),
             b"file:///a/%FF.png\r\n"
+        );
+    }
+
+    #[test]
+    fn exports_a_library_opened_by_a_relative_path() {
+        let original = "Assets.library/images/item.info/sample image.png";
+        let files = absolute_paths(vec![original.into()]).unwrap();
+        assert!(files[0].is_absolute());
+        assert!(
+            file_uris(&files)
+                .unwrap()
+                .ends_with(b"/Assets.library/images/item.info/sample%20image.png\r\n")
         );
     }
 }
