@@ -153,6 +153,15 @@ impl App {
         frame: &eframe::Frame,
         drag: FileDrag,
     ) {
+        #[cfg(target_os = "windows")]
+        let drag = match windows::absolute_paths(drag.files) {
+            Ok(files) => FileDrag { files, ..drag },
+            Err(error) => {
+                let error = error.to_string();
+                self.flash_error(trf("Could not drag out: {error}", &[("error", &error)]));
+                return;
+            }
+        };
         let status = self.native_drag.status.clone();
         self.native_drag.files = drag.files.iter().cloned().collect();
         *status.lock().unwrap() = DragStatus::Active;
