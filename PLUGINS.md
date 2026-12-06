@@ -2,7 +2,7 @@
 
 Falcon can import a local Eagle window plugin. Authors can distribute plugins independently. Extract the author's ZIP file or clone the project, then import the folder that contains `manifest.json`. Falcon remembers the folder. A window plugin opens in its own window by default. [Local window plugins](docs/src/app.md#local-window-plugins)
 
-Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
 
 ## Supported Window API
 

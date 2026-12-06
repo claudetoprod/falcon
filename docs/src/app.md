@@ -638,7 +638,7 @@ Authors can distribute community plugins in their own repositories or as ZIP fil
 
 ### Home Dashboard
 
-Dashboard is an optional plugin with its own source project. Import its `dashboard` folder. On a supported desktop, **Home** appears above **All** in the sidebar. Select **Home** or **Dashboard** in the Plugins menu to open the dashboard in the center pane. The sidebar, toolbar, and inspector remain available. Use **Plugins → Open in New Window → Dashboard** for a separate window.
+Dashboard is an optional plugin with its own source project. Import its `dashboard` folder. On a supported desktop, **Home** appears above **All** in the sidebar. Select **Home** or **Dashboard** in the Plugins menu to open the dashboard in the center pane. The sidebar, toolbar, and inspector remain available. Use **Plugins → Open in New Window → Dashboard** for a separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison)
 
 The dashboard shows recent imports, pinned folders, and folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules. A native Wayland session can open Dashboard from the Plugins menu in a separate window.
 
