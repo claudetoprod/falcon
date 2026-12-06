@@ -84,13 +84,19 @@ A fresh standard account on Windows 11 Pro installed the `c838aa6b` Falcon packa
 
 On the Ubuntu ThinkPad, the `c838aa6b` AppImage mounted through FUSE. The executable in the mount matched the release binary by SHA-256. Falcon opened a seven-item disposable library on a private display and accepted sidebar input. The app closed normally and the mount detached.
 
+### Mac Alpha Workflow and Eagle Reopen (2026-12-06)
+
+The installed `c838aa6b` app in the Apple Silicon macOS 27 guest created and renamed a folder and moved an imported PNG into it. Search, a rating filter, tag and rating edits, Trash and Restore, and normal restart passed. PDF search found the test word on page two. The bundled video advanced through distinct frames. A damaged PDF produced an error and the app stayed usable. Two files dragged to Finder matched the originals by SHA-256. The companion CLI preserved 24 baseline files after an interrupted write. A retry created exactly one folder.
+
+Eagle 4.0.0 opened a disposable copy of that library. It displayed the imported item, its folder, its tag, and its four-star rating. Eagle saved a note. Falcon reopened the copy and displayed the note. All eight original files, item IDs, names, tags, ratings, folder assignments, and import times matched. This run covered the internal Mac workflow. The public handoff still requires minimum-version testing, Developer ID signing, and notarization.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
 
 | Platform | Verified in the development build | Open release checks |
 | --- | --- | --- |
-| Apple Silicon Mac | The `c838aa6b` DMG passed installed toolbar, PDF view, and image zoom checks on macOS 27. Earlier installed builds passed the daily library workflow and Finder export. | Repeat the daily workflow on the final candidate and reopen the edited copy in Eagle. The public handoff also requires minimum-version testing, Developer ID signing, and notarization. |
+| Apple Silicon Mac | The `c838aa6b` DMG passed the daily workflow, Finder export, and Eagle edit and reopen on macOS 27. | Complete the shared three-system handoff. Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
 | Ubuntu 24.04 x86-64 | The `ec1d7e65` `.deb` passed packaged PDF page and search checks, media playback, and Dashboard checks. Its `.deb` and AppImage passed artifact checks. The `f120acc` `.deb` passed PDF print-to-file in Xvfb. | Clean-system installation, AppImage FUSE, wider glibc support, and other Linux gaps listed below |
 | Windows x86-64 | The `c838aa6b` installer and portable ZIP passed package checks. The native PDF and FFmpeg tests and 13 CLI and local API workflow checks passed. | Exercise the installed desktop workflow, export multiple originals to Explorer, and reopen the library in Eagle. Sign the installer for public release. |
 
