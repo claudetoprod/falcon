@@ -298,7 +298,7 @@ cargo run --release -p falcon-app</pre>
     <div class="wrap">
       <div class="eyebrow">Features</div>
       <h2>Features</h2>
-      <p class="intro">Falcon keeps your references, assets and inspiration in one library on disk. These are the parts that work today; the status section below lists what is still missing.</p>
+      <p class="intro">Falcon keeps your references, assets and inspiration in one library on disk. This section describes private development features, not the current public downloads. The status section below identifies the source and lists platform checks and limits.</p>
 
       <div class="feature">
         <div class="text">
@@ -437,7 +437,7 @@ tags:    2</pre>
     <div class="wrap">
       <div class="eyebrow">Status</div>
       <h2>Early alpha</h2>
-      <p class="intro">Falcon uses Eagle on macOS as its feature reference. The <a href="https://github.com/claudetoprod/falcon/blob/main/PARITY.md" style="color: var(--accent)">feature checklist</a> records the implementation and accepted differences. The <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">format inventory</a> lists the available samples. The <a href="https://github.com/claudetoprod/falcon/blob/main/ROADMAP.md" style="color: var(--accent)">release roadmap</a> records desktop checks and the remaining work for each system.</p>
+      <p class="intro">Falcon uses Eagle on macOS as its feature reference. This feature map describes private development source <code>7d9f8b6a</code>. Platform checks used application-equivalent source <code>c838aa6b</code>. The <a href="https://github.com/claudetoprod/falcon/blob/main/ROADMAP.md" style="color: var(--accent)">roadmap</a>, <a href="https://github.com/claudetoprod/falcon/blob/main/PARITY.md" style="color: var(--accent)">feature checklist</a>, and <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">format inventory</a> links point to public <code>main</code> and may not yet contain this local evidence. Public download links still serve Falcon 0.1.4 and do not include these later development changes.</p>
       <div class="status">
         <div class="card"><h4>Working today</h4>
           <ul>
@@ -448,6 +448,7 @@ tags:    2</pre>
             <li>Viewers for images, video, audio, fonts, text, PDFs, 3D models, PSD, AI and web pages</li>
             <li>Duplicates, region comments, rotate, flip and crop</li>
             <li>Actions and Export in Format, built into the app</li>
+            <li>Optional local window plugins, including Dashboard on Mac and Linux</li>
             <li>Preferences panes, sound effects and eight interface languages</li>
             <li>Command-line tool and local HTTP API</li>
           </ul>
@@ -457,7 +458,7 @@ tags:    2</pre>
             <li>Some File &gt; New templates, such as Keynote and Sketch</li>
             <li>Sharp zoom in PPT files past 8192 px</li>
             <li>A check on screen of some newer features</li>
-            <li>Plugins</li>
+            <li>The Plugin Center and Eagle's other plugin types; Windows plugin windows still need a native desktop check</li>
             <li>Native review of the translations</li>
             <li>An Intel Mac build, a Windows build for ARM, a notarised Mac app and a signed Windows installer</li>
           </ul>
@@ -468,15 +469,15 @@ tags:    2</pre>
       <div class="matrix"><table>
         <thead><tr><th>Feature</th><th>Mac</th><th>Windows</th><th>Linux</th><th>Notes</th></tr></thead>
         <tbody>
-        <tr><th scope="row">Libraries, import, folders, tags, smart folders, search, layouts, the viewer, the command-line tool and HTTP API</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note"></td></tr>
-        <tr><th scope="row">Video playback</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">Mac: AVFoundation, with FFmpeg for the rest. Windows and Linux: the bundled FFmpeg</td></tr>
-        <tr><th scope="row">PDF Grid Thumbnails</th><td class="y" title="Works">✓</td><td class="y" title="Implemented in development source">✓</td><td class="y" title="Implemented">✓</td><td class="note">PdfCraft draws the first page on all three platforms. Windows desktop checks remain open.</td></tr>
-        <tr><th scope="row">PDF Reader</th><td class="y" title="Works">✓</td><td class="y" title="Implemented in development source">✓</td><td class="y" title="Implemented">✓</td><td class="note">All three platforms share the PdfCraft reader. Windows desktop and print checks remain open.</td></tr>
+        <tr><th scope="row">Libraries, import, folders, tags, smart folders, search, layouts, the viewer, the command-line tool and HTTP API</th><td class="y" title="Installed app workflows passed">✓</td><td class="h" title="CLI and library checks passed; interactive app checks remain">◐</td><td class="y" title="Installed app workflows passed">✓</td><td class="note">Windows CLI and local API checks passed. Its installed app still needs an interactive daily workflow.</td></tr>
+        <tr><th scope="row">Video playback</th><td class="y" title="Works">✓</td><td class="h" title="Implemented in development source; installed app playback not checked">◐</td><td class="y" title="Installed app playback passed">✓</td><td class="note">Mac uses AVFoundation and FFmpeg. Windows package checks passed, but app playback remains unverified. Ubuntu installed playback used bundled FFmpeg.</td></tr>
+        <tr><th scope="row">PDF Grid Thumbnails</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Implemented in development source; native desktop check open">◐</td><td class="y" title="Installed app check passed">✓</td><td class="note">The shared PdfCraft source draws the first page. Windows package tests passed; its installed viewer needs a desktop check.</td></tr>
+        <tr><th scope="row">PDF Reader</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Shared implementation passed source checks; native viewer check open">◐</td><td class="y" title="Installed app check passed">✓</td><td class="note">Mac and Ubuntu installed apps passed reader and search checks. Windows MSVC and package tests passed; native viewer and print checks remain open.</td></tr>
         <tr><th scope="row">HEIC, AVIF and JPEG XL</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Read through macOS</td></tr>
         <tr><th scope="row">Thumbnails through QuickLook: Office, iWork and many design files</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">Elsewhere, the preview picture stored in the file, where it has one</td></tr>
         <tr><th scope="row">Live web pages, MHTML and bookmark screenshots</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note"></td></tr>
         <tr><th scope="row">Screen capture</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note"></td></tr>
-        <tr><th scope="row">Dragging items out of the window</th><td class="y" title="Works">✓</td><td class="h" title="Hosted test passed">◐</td><td class="y" title="Works">✓</td><td class="note">Finder, X11 Nautilus, and a Wayland GTK receiver passed. Explorer passed on a hosted Windows runner. The installed Windows desktop check remains open.</td></tr>
+        <tr><th scope="row">Dragging items out of the window</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Hosted source test passed; installed app check remains">◐</td><td class="y" title="Installed app checks passed">✓</td><td class="note">Finder, X11 Nautilus, and a Wayland GTK receiver passed. Hosted Explorer tests covered relative and absolute paths. The installed Windows app still needs an interactive drag check.</td></tr>
         <tr><th scope="row">Opening files from Finder or File Explorer, and links that open Falcon</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note"></td></tr>
         <tr><th scope="row">Tray icon, notifications, global hotkeys and the share sheet</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note"></td></tr>
         <tr><th scope="row">Touch ID, starting at login, transparency effects and iCloud handling</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note"></td></tr>
@@ -495,7 +496,7 @@ tags:    2</pre>
         <tr><th scope="row">heic, heif, avif, jxl</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Through macOS; JPEG XL needs macOS 14</td></tr>
         <tr><th scope="row">ico, icns, dds</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook on the Mac</td></tr>
         <tr><th scope="row">ai, ait, eps</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">The Mac viewer redraws PDF-compatible AI regions. All three platforms can draw first-page AI thumbnails.</td></tr>
-        <tr><th scope="row">pdf</th><td class="y" title="Works">✓</td><td class="y" title="Implemented in development source">✓</td><td class="y" title="Implemented">✓</td><td class="note">All three platforms share first-page thumbnails and a reader with find, spreads, rotation, and print. Windows desktop checks remain open.</td></tr>
+        <tr><th scope="row">pdf</th><td class="y" title="Installed app check passed">✓</td><td class="h" title="Implemented in development source; desktop verification open">◐</td><td class="y" title="Installed app check passed">✓</td><td class="note">All three platforms share first-page thumbnails and a reader with find, spreads, rotation, and print. Windows package tests passed; its installed viewer and print checks remain open.</td></tr>
         <tr><th scope="row">txt</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">An editor that saves as you type</td></tr>
         <tr><th scope="row">doc, docx, xls, xlsx, ppt, pptx, key, pages, numbers</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook on the Mac. Elsewhere, the preview picture in the file, where it has one</td></tr>
         <tr><th scope="row">Design files: xd, sketch, fig, afdesign, afphoto, c4d, blend, clip, skp, dwg, cdr, indd and more</th><td class="y" title="Works">✓</td><td class="h" title="Partly">◐</td><td class="h" title="Partly">◐</td><td class="note">QuickLook where the app that makes them is installed, else the preview picture in the file</td></tr>
@@ -509,7 +510,7 @@ tags:    2</pre>
         <tr><th scope="row">epub, md, csv, json, odt, ods, odp, usdz, jp2</th><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Not planned yet; they import as plain items</td></tr>
         </tbody>
         </table></div>
-      <p class="fine">From <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">FORMATS.md</a>, which covers 124 file extensions. 101 have been opened from a sample file; the other 23, from closed or paid apps, haven’t been tried on a real file yet.</p>
+      <p class="fine">The <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">format inventory</a> covers 124 extensions. `Formats.library` has samples for 101. Separate Affinity imports bring the tested count to 103. The other 21 have no sample file.</p>
 
       <h3 class="matrix-title" id="ai">AI features</h3>
       <div class="matrix"><table>
@@ -521,11 +522,11 @@ tags:    2</pre>
         <tr><th scope="row">Cloud models: OpenAI, Anthropic, Google Gemini, DeepSeek and Tongyi Qwen</th><td class="y" title="Works">✓</td><td class="n" title="Not yet">—</td><td class="n" title="Not yet">—</td><td class="note">Keys are kept in the macOS Keychain; Windows and Linux have no key store yet</td></tr>
         <tr><th scope="row">AI steps in Actions: auto-tag, and write a description into the notes</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">With a local model on Windows and Linux</td></tr>
         <tr><th scope="row">MCP server: lets AI assistants use your library</th><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="y" title="Works">✓</td><td class="note">Built in, off until you turn it on</td></tr>
-        <tr><th scope="row">Local window plugins</th><td class="y" title="Supported">✓</td><td title="Native check pending">Pending</td><td class="y" title="Supported">✓</td><td class="note">Import a local Eagle-style window project with the Plugins button. Dashboard is an optional project. Other Eagle plugin types require additional support.</td></tr>
+        <tr><th scope="row">Local window plugins</th><td class="y" title="Dashboard host check passed">✓</td><td title="Native host check pending">Pending</td><td class="y" title="Dashboard host check passed">✓</td><td class="note">Import a local Eagle-style window project with the Plugins button. Dashboard is optional. Windows native hosting and the Plugin Center remain open; other Eagle plugin types need more support.</td></tr>
         </tbody>
         </table></div>
-      <p class="fine">✓ works · ◐ partly · — not yet. The Windows and Linux columns follow the code and the docs; on Windows only Windows 11 has been tried by hand.</p>
-      <p class="fine">Falcon is early alpha and unsigned.</p>
+      <p class="fine">✓ works in the development source · ◐ partly or awaiting a desktop check · — not yet. Windows 11 clean-account silent install and uninstall, library, and hosted drag checks passed; its interactive daily app workflow, PDF viewer, video playback, and plugin host remain open. See the roadmap for per-platform evidence.</p>
+      <p class="fine">Public downloads are early alpha. The Mac app is ad hoc signed and not notarized. The Windows and Linux packages are unsigned.</p>
     </div>
   </section>
 
