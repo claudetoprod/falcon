@@ -797,7 +797,6 @@ impl App {
                 .then_some(self.ws.view.file.as_path()),
         );
         self.pdf.keep_only(self.ws.viewer.as_deref());
-        let file_drag = self.drag_out(&ctx, frame, lib);
         if self.ws.smart_dialog.is_some() {
             self.smart_dialog_ui(&ctx, lib);
         }
@@ -819,6 +818,8 @@ impl App {
         self.apply_actions(lib);
         self.end_frame_edits(lib);
         self.check_conflict(lib);
+        // Apply folder locks and edits before preparing the native file list.
+        let file_drag = self.drag_out(&ctx, frame, lib);
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
