@@ -1,20 +1,23 @@
 //! Native window process for a local HTML plugin.
 
 mod assets;
+mod browser;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+mod inline;
 mod platform;
 mod storage;
 
-use assets::{Assets, SCHEME, is_entry};
+use browser::{Bridge, BrowserStart, PageMessage};
+
 use falcon_plugin_protocol::{HostMessage, MAX_HOST_MESSAGE, WindowMessage};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub use inline::InlineWindow;
+use serde::Serialize;
 use std::{
-    cell::Cell,
-    collections::BTreeMap,
     io::{self, BufRead, Read, Write},
     time::{Duration, Instant},
 };
-use storage::{MAX_STORAGE_BYTES, Storage};
+use storage::Storage;
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
@@ -22,38 +25,10 @@ use tao::{
     platform::run_return::EventLoopExtRunReturn,
     window::{Window, WindowBuilder},
 };
-use wry::{NewWindowResponse, PermissionResponse, WebContext, WebView, WebViewBuilder};
+use wry::{WebContext, WebView};
 
 const START_TIMEOUT: Duration = Duration::from_secs(15);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
-const MAX_PAGE_MESSAGE: usize = 512 * 1024;
-
-#[derive(Deserialize)]
-struct PageEnvelope {
-    token: String,
-    #[serde(flatten)]
-    message: PageMessage,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum PageMessage {
-    Ready,
-    Call {
-        generation: u64,
-        id: u64,
-        method: String,
-        args: Value,
-    },
-    Diagnostic {
-        message: String,
-    },
-    Store {
-        values: BTreeMap<String, String>,
-    },
-    Closed,
-}
-
 enum PluginEvent {
     Host(HostMessage),
     HostDisconnected,
@@ -90,104 +65,84 @@ pub fn run_child() -> u8 {
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut input = io::BufReader::new(io::stdin());
-    let Some(HostMessage::Init {
-        root,
-        storage_dir,
-        config,
-        manifest,
-        generation,
-        library,
-    }) = read_host(&mut input)?
-    else {
+    let Some(init @ HostMessage::Init { .. }) = read_host(&mut input)? else {
         return Err(io::Error::other("missing plugin window initialization").into());
     };
-
+    #[cfg(target_os = "linux")]
+    let inline = platform::inline_target()?;
+    #[cfg(target_os = "linux")]
+    let standalone = inline.is_none();
+    #[cfg(not(target_os = "linux"))]
+    let standalone = true;
+    #[cfg(target_os = "linux")]
+    if !standalone {
+        platform::initialize_inline()?;
+    } else {
+        platform::initialize()?;
+    }
+    #[cfg(not(target_os = "linux"))]
     platform::initialize()?;
-    let (assets, entry) = Assets::open(&root, &config.entry)?;
-    let storage = Storage::new(storage_dir);
-    let mut output = io::stdout();
-    let storage_values = match storage.load() {
-        Ok(values) => values,
-        Err(error) => {
-            send(
-                &mut output,
-                &WindowMessage::Diagnostic {
-                    message: format!("Cannot read plugin storage: {error}"),
-                },
-            )?;
-            BTreeMap::new()
-        }
-    };
-    let mut random = [0_u8; 24];
-    getrandom::fill(&mut random).map_err(io::Error::other)?;
-    let token: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
-    let source = serde_json::to_string(&(
-        entry.as_str(),
-        &token,
-        storage_values.into_iter().collect::<Vec<_>>(),
-        MAX_STORAGE_BYTES,
-        manifest,
+    let BrowserStart {
+        source,
+        config,
+        storage,
+        storage_warning,
         generation,
-        &library,
-    ))?;
-    let script = include_str!("bridge.js").replace("FALCON_PLUGIN_WINDOW_CONFIG", &source);
+        library,
+    } = BrowserStart::new(init, !standalone)?;
+    let mut output = io::stdout();
+    if let Some(message) = storage_warning {
+        send(&mut output, &WindowMessage::Diagnostic { message })?;
+    }
 
     let mut event_loop = platform::event_loop(EventLoopBuilder::with_user_event());
     let proxy = event_loop.create_proxy();
-    let window = WindowBuilder::new()
-        .with_title(config.title)
-        .with_visible(false)
-        .with_inner_size(LogicalSize::new(config.width, config.height))
-        .with_min_inner_size(LogicalSize::new(
-            config.min_width.unwrap_or(1),
-            config.min_height.unwrap_or(1),
-        ))
-        .build(&event_loop)?;
+    let window = standalone
+        .then(|| {
+            WindowBuilder::new()
+                .with_title(config.title)
+                .with_visible(false)
+                .with_inner_size(LogicalSize::new(config.width, config.height))
+                .with_min_inner_size(LogicalSize::new(
+                    config.min_width.unwrap_or(1),
+                    config.min_height.unwrap_or(1),
+                ))
+                .build(&event_loop)
+        })
+        .transpose()?;
 
     // WebView2 requires a user data folder even in private mode.
     let profile = tempfile::tempdir()?;
     let network = platform::NetworkPolicy::new()?;
     let mut context = WebContext::new(Some(profile.path().into()));
-    let navigation_entry = entry.clone();
-    let navigated = Cell::new(false);
-    let page_entry = entry.clone();
-    let ipc_token = token.clone();
     let page_proxy = proxy.clone();
-    let builder = WebViewBuilder::new_with_web_context(&mut context)
-        .with_incognito(true)
-        .with_devtools(false)
-        .with_general_autofill_enabled(false)
-        .with_permission_handler(|_| PermissionResponse::Deny)
-        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
-        .with_download_started_handler(|_, _| false)
-        .with_drag_drop_handler(|_| true)
-        .with_navigation_handler(move |url| {
-            is_entry(&url, &navigation_entry) && (url.contains('#') || !navigated.replace(true))
-        })
-        .with_custom_protocol(SCHEME.into(), move |_, request| assets.respond(request))
-        .with_initialization_script(script)
-        .with_ipc_handler(move |request| {
-            let body = request.body();
-            if body.len() <= MAX_PAGE_MESSAGE
-                && is_entry(&request.uri().to_string(), &page_entry)
-                && let Ok(envelope) = serde_json::from_str::<PageEnvelope>(body)
-                && envelope.token == ipc_token
-            {
-                let _ = page_proxy.send_event(PluginEvent::Page(envelope.message));
-            }
-        });
-    let webview = platform::build(builder, &window, proxy.clone(), &network)?;
+    let (builder, bridge) = source.builder(&mut context, move |message| {
+        let _ = page_proxy.send_event(PluginEvent::Page(message));
+    });
+    let webview = match &window {
+        Some(window) => platform::build(builder, window, proxy.clone(), &network)?,
+        #[cfg(target_os = "linux")]
+        None => platform::build_inline(
+            builder,
+            inline.as_ref().expect("inline target selected"),
+            proxy.clone(),
+            &network,
+        )?,
+        #[cfg(not(target_os = "linux"))]
+        None => unreachable!("standalone plugin requires a window"),
+    };
     let mut session = Session {
         webview,
         window,
+        #[cfg(target_os = "linux")]
+        inline_bounds: None,
+        #[cfg(target_os = "linux")]
+        inline_theme: None,
         output,
         storage,
-        token,
+        bridge,
         phase: Phase::Loading(Instant::now() + START_TIMEOUT),
-        library: HostMessage::LibraryChanged {
-            generation,
-            library,
-        },
+        library,
         generation,
         last_call: 0,
     };
@@ -196,7 +151,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .spawn(move || receive_host(input, proxy))?;
     let mut failure = None;
     let status = event_loop.run_return(|event, _, control| {
-        let result = session.handle(event, entry.as_str());
+        let result = session.handle(event);
         if matches!(result, Ok(true)) {
             *control = ControlFlow::Exit;
         } else if let Err(error) = result {
@@ -223,10 +178,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 struct Session {
     webview: WebView,
-    window: Window,
+    window: Option<Window>,
+    #[cfg(target_os = "linux")]
+    inline_bounds: Option<falcon_plugin_protocol::InlineBounds>,
+    #[cfg(target_os = "linux")]
+    inline_theme: Option<bool>,
     output: io::Stdout,
     storage: Storage,
-    token: String,
+    bridge: Bridge,
     phase: Phase,
     library: HostMessage,
     generation: u64,
@@ -237,7 +196,6 @@ impl Session {
     fn handle(
         &mut self,
         event: Event<'_, PluginEvent>,
-        entry: &str,
     ) -> Result<bool, Box<dyn std::error::Error>> {
         let now = Instant::now();
         if matches!(self.phase, Phase::Closing(deadline) if now >= deadline) {
@@ -248,7 +206,7 @@ impl Session {
         }
         match event {
             Event::UserEvent(PluginEvent::PolicyInstalled(Ok(()))) => {
-                self.webview.load_url(entry)?
+                self.bridge.load(&self.webview)?
             }
             Event::UserEvent(PluginEvent::PolicyInstalled(Err(message))) => {
                 return Err(io::Error::other(message).into());
@@ -294,8 +252,22 @@ impl Session {
                 }
             }
             HostMessage::Show if matches!(self.phase, Phase::Running) => {
-                self.show();
+                self.show()?;
                 self.deliver(&message)?;
+            }
+            #[cfg(target_os = "linux")]
+            HostMessage::InlineBounds { bounds } if self.window.is_none() => {
+                self.inline_bounds = bounds;
+                if matches!(self.phase, Phase::Running) {
+                    platform::set_inline_bounds(&self.webview, bounds)?;
+                }
+            }
+            #[cfg(target_os = "linux")]
+            HostMessage::ThemeChanged { dark } if self.window.is_none() => {
+                self.inline_theme = Some(dark);
+                if matches!(self.phase, Phase::Running) {
+                    self.deliver(&message)?;
+                }
             }
             HostMessage::Result { .. } | HostMessage::Error { .. } => self.deliver(&message)?,
             _ => {}
@@ -308,8 +280,12 @@ impl Session {
             PageMessage::Ready if matches!(self.phase, Phase::Loading(_)) => {
                 self.phase = Phase::Running;
                 self.deliver(&self.library)?;
+                #[cfg(target_os = "linux")]
+                if let Some(dark) = self.inline_theme {
+                    self.deliver(&HostMessage::ThemeChanged { dark })?;
+                }
                 self.deliver(&serde_json::json!({"type": "start"}))?;
-                self.show();
+                self.show()?;
                 self.send(&WindowMessage::Ready)?;
             }
             PageMessage::Call {
@@ -358,19 +334,21 @@ impl Session {
         }
     }
 
-    fn show(&self) {
-        self.window.set_visible(true);
-        self.window.set_minimized(false);
-        self.window.set_focus();
+    fn show(&self) -> Result<(), Box<dyn std::error::Error>> {
+        if let Some(window) = &self.window {
+            window.set_visible(true);
+            window.set_minimized(false);
+            window.set_focus();
+        }
+        #[cfg(target_os = "linux")]
+        if self.window.is_none() {
+            platform::set_inline_bounds(&self.webview, self.inline_bounds)?;
+        }
+        Ok(())
     }
 
     fn deliver(&self, message: &impl Serialize) -> Result<(), Box<dyn std::error::Error>> {
-        let message = serde_json::to_string(message)?;
-        self.webview.evaluate_script(&format!(
-            "window.__falconReceive(\"{}\",{message});",
-            self.token
-        ))?;
-        Ok(())
+        self.bridge.deliver(&self.webview, message)
     }
 
     fn send(&mut self, message: &WindowMessage) -> io::Result<()> {

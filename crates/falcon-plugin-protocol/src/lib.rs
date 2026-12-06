@@ -7,6 +7,15 @@ use std::path::PathBuf;
 /// Maximum size of a line from the Falcon host, including the newline.
 pub const MAX_HOST_MESSAGE: usize = 32 * 1024 * 1024;
 
+/// Physical pixels relative to the Falcon window's content area.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub struct InlineBounds {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 pub struct WindowConfig {
     pub entry: PathBuf,
@@ -39,6 +48,12 @@ pub enum HostMessage {
     Error {
         id: u64,
         message: String,
+    },
+    InlineBounds {
+        bounds: Option<InlineBounds>,
+    },
+    ThemeChanged {
+        dark: bool,
     },
     Close,
     Show,

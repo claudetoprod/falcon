@@ -1,4 +1,4 @@
-(function (entry, token, storageEntries, storageLimit, manifest, initialGeneration, initialLibrary) {
+(function (entry, token, storageEntries, storageLimit, manifest, initialGeneration, initialLibrary, inline) {
     "use strict";
 
     const page = new URL(location.href);
@@ -82,7 +82,7 @@
         "countSelected", "getIdsWithModifiedAt", "open", "select", "getThumbnail",
     ]);
     const folder = methods("folder", ["get", "getAll", "getById", "getByIds", "open"]);
-    const smart = methods("smartFolder", ["get", "getAll", "getById", "getByIds", "getItems"]);
+    const smart = methods("smartFolder", ["get", "getAll", "getById", "getByIds", "getItems", "open"]);
     function smartFolder(value) {
         if (!value) return value;
         const id = value.id;
@@ -92,6 +92,7 @@
     }
 
     const eagle = Object.freeze({
+        ...(inline ? { falcon: Object.freeze({ inline: true }) } : {}),
         onPluginCreate: callback => observe("create", callback),
         onPluginRun: callback => observe("run", callback),
         onPluginShow: callback => observe("show", callback),
@@ -101,6 +102,7 @@
             get path() { return library?.path ?? ""; },
             get name() { return library?.name ?? ""; },
             info: () => request("library.info", []),
+            openAll: (...args) => request("library.openAll", args),
         }),
         item,
         folder,
@@ -109,6 +111,7 @@
             getAll: async (...args) => (await smart.getAll(...args)).map(smartFolder),
             getById: async (...args) => smartFolder(await smart.getById(...args)),
             getByIds: async (...args) => (await smart.getByIds(...args)).map(smartFolder),
+            open: smart.open,
         }),
     });
     Object.defineProperty(window, "eagle", { value: eagle });
@@ -170,6 +173,13 @@
         value(secret, message) {
             if (secret !== token) return;
             switch (message.type) {
+                case "theme_changed":
+                    if (inline) {
+                        const theme = message.dark ? "dark" : "light";
+                        document.documentElement.dataset.falconTheme = theme;
+                        document.documentElement.style.colorScheme = theme;
+                    }
+                    break;
                 case "library_changed": {
                     const changed = generation !== message.generation;
                     if (changed) rejectPending("The active library changed");

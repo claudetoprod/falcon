@@ -63,20 +63,33 @@ pub(crate) fn build(
     network: &NetworkPolicy,
 ) -> Result<WebView, Box<dyn std::error::Error>> {
     use tao::platform::unix::WindowExtUnix;
-    use webkit2gtk::{
-        FileChooserRequestExt, SecurityManagerExt, SettingsExt, WebContextExt, WebViewExt,
-    };
-    use wry::{ProxyConfig, ProxyEndpoint, WebViewBuilderExtUnix, WebViewExtUnix};
+    use wry::WebViewBuilderExtUnix;
 
     let content = window
         .default_vbox()
         .ok_or_else(|| std::io::Error::other("plugin window has no GTK content box"))?;
-    let view = builder
-        .with_proxy_config(ProxyConfig::Http(ProxyEndpoint {
-            host: "127.0.0.1".into(),
-            port: network.port.to_string(),
-        }))
-        .build_gtk(content)?;
+    let view = linux_builder(builder, network).build_gtk(content)?;
+    secure_linux_view(&view, &proxy);
+    gtk::prelude::WidgetExt::show_all(content);
+    let _ = proxy.send_event(PluginEvent::PolicyInstalled(Ok(())));
+    Ok(view)
+}
+
+#[cfg(target_os = "linux")]
+fn linux_builder<'a>(builder: WebViewBuilder<'a>, network: &NetworkPolicy) -> WebViewBuilder<'a> {
+    builder.with_proxy_config(wry::ProxyConfig::Http(wry::ProxyEndpoint {
+        host: "127.0.0.1".into(),
+        port: network.port.to_string(),
+    }))
+}
+
+#[cfg(target_os = "linux")]
+fn secure_linux_view(view: &WebView, proxy: &EventLoopProxy<PluginEvent>) {
+    use webkit2gtk::{
+        FileChooserRequestExt, SecurityManagerExt, SettingsExt, WebContextExt, WebViewExt,
+    };
+    use wry::WebViewExtUnix;
+
     let native = view.webview();
     if let Some(manager) = native
         .context()
@@ -99,18 +112,43 @@ pub(crate) fn build(
     native.connect_web_process_terminated(move |_, _| {
         let _ = process_proxy.send_event(PluginEvent::WebProcessTerminated);
     });
-    gtk::prelude::WidgetExt::show_all(content);
-    let _ = proxy.send_event(PluginEvent::PolicyInstalled(Ok(())));
-    Ok(view)
+}
+
+#[cfg(target_os = "linux")]
+#[path = "platform/linux.rs"]
+mod linux;
+
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{build_inline, inline_target, set_inline_bounds};
+
+#[cfg(target_os = "linux")]
+pub(crate) fn initialize_inline() -> Result<(), Box<dyn std::error::Error>> {
+    gtk::gdk::set_allowed_backends("x11");
+    initialize()
 }
 
 #[cfg(target_os = "windows")]
-pub(crate) fn build(
-    builder: WebViewBuilder<'_>,
-    window: &Window,
-    proxy: EventLoopProxy<PluginEvent>,
+pub(crate) fn configure_windows<'a>(
+    builder: WebViewBuilder<'a>,
     network: &NetworkPolicy,
-) -> Result<WebView, Box<dyn std::error::Error>> {
+) -> WebViewBuilder<'a> {
+    use wry::WebViewBuilderExtWindows;
+
+    builder
+        .with_https_scheme(true)
+        .with_browser_accelerator_keys(false)
+        .with_additional_browser_args(format!(
+            "--proxy-server=http://127.0.0.1:{} --proxy-bypass-list=<-loopback> \
+             --disable-background-networking --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+            network.port,
+        ))
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) fn watch_windows_process(
+    view: &WebView,
+    terminated: impl Fn() + 'static,
+) -> Result<(), Box<dyn std::error::Error>> {
     use webview2_com::{
         Microsoft::Web::WebView2::Win32::{
             COREWEBVIEW2_PROCESS_FAILED_KIND,
@@ -120,18 +158,8 @@ pub(crate) fn build(
         },
         ProcessFailedEventHandler,
     };
-    use wry::{WebViewBuilderExtWindows, WebViewExtWindows};
+    use wry::WebViewExtWindows;
 
-    let view = builder
-        .with_https_scheme(true)
-        .with_browser_accelerator_keys(false)
-        .with_additional_browser_args(format!(
-            "--proxy-server=http://127.0.0.1:{} --proxy-bypass-list=<-loopback> \
-             --disable-background-networking --force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-            network.port,
-        ))
-        .build(window)?;
-    let process_proxy = proxy.clone();
     let handler = ProcessFailedEventHandler::create(Box::new(move |_, args| {
         if let Some(args) = args {
             let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
@@ -143,7 +171,7 @@ pub(crate) fn build(
                     | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
                     | COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE
             ) {
-                let _ = process_proxy.send_event(PluginEvent::WebProcessTerminated);
+                terminated();
             }
         }
         Ok(())
@@ -154,6 +182,21 @@ pub(crate) fn build(
             .CoreWebView2()?
             .add_ProcessFailed(&handler, &mut 0)?;
     }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) fn build(
+    builder: WebViewBuilder<'_>,
+    window: &Window,
+    proxy: EventLoopProxy<PluginEvent>,
+    network: &NetworkPolicy,
+) -> Result<WebView, Box<dyn std::error::Error>> {
+    let view = configure_windows(builder, network).build(window)?;
+    let process_proxy = proxy.clone();
+    watch_windows_process(&view, move || {
+        let _ = process_proxy.send_event(PluginEvent::WebProcessTerminated);
+    })?;
     let _ = proxy.send_event(PluginEvent::PolicyInstalled(Ok(())));
     Ok(view)
 }
@@ -165,19 +208,40 @@ pub(crate) fn build(
     proxy: EventLoopProxy<PluginEvent>,
     _network: &NetworkPolicy,
 ) -> Result<WebView, Box<dyn std::error::Error>> {
+    let process_proxy = proxy.clone();
+    let view = configure_macos(builder, move || {
+        let _ = process_proxy.send_event(PluginEvent::WebProcessTerminated);
+    })
+    .build(window)?;
+    install_macos_policy(&view, move |result| {
+        let _ = proxy.send_event(PluginEvent::PolicyInstalled(result));
+    })?;
+    Ok(view)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn configure_macos(
+    builder: WebViewBuilder<'_>,
+    terminated: impl Fn() + 'static,
+) -> WebViewBuilder<'_> {
+    use wry::WebViewBuilderExtDarwin;
+
+    builder
+        .with_allow_link_preview(false)
+        .with_on_web_content_process_terminate_handler(terminated)
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn install_macos_policy(
+    view: &WebView,
+    ready: impl Fn(Result<(), String>) + 'static,
+) -> std::io::Result<()> {
     use block2::RcBlock;
     use objc2::MainThreadMarker;
     use objc2_foundation::{NSError, NSString};
     use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore};
-    use wry::{WebViewBuilderExtDarwin, WebViewExtMacOS};
+    use wry::WebViewExtMacOS;
 
-    let process_proxy = proxy.clone();
-    let view = builder
-        .with_allow_link_preview(false)
-        .with_on_web_content_process_terminate_handler(move || {
-            let _ = process_proxy.send_event(PluginEvent::WebProcessTerminated);
-        })
-        .build(window)?;
     let content = view.manager();
     let main = MainThreadMarker::new().expect("plugin window runs on the main thread");
     // SAFETY: WebKit's rule store is accessed on the main thread.
@@ -205,7 +269,7 @@ pub(crate) fn build(
                 ))
             }
         };
-        let _ = proxy.send_event(PluginEvent::PolicyInstalled(result));
+        ready(result);
     });
     // SAFETY: All arguments are non-null, and WebKit copies the block for later invocation.
     unsafe {
@@ -215,5 +279,5 @@ pub(crate) fn build(
             Some(&completion),
         );
     }
-    Ok(view)
+    Ok(())
 }
