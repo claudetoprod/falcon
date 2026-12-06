@@ -140,7 +140,8 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                 }
                 DndEvent::Hovered { x, y } => {
                     if !session.hovering {
-                        session.own_offer = session.outgoing.is_some();
+                        session.own_offer =
+                            session.outgoing.as_ref().is_some_and(|drag| drag.started);
                         session.hovering = true;
                     }
                     if !session.own_offer {
@@ -164,10 +165,9 @@ pub(super) fn observe(frame: &eframe::Frame, ctx: &Context) {
                     if let Some(id) = completion_id {
                         session.dnd.complete_drop(id, false);
                     }
-                    // Guth finishes a returning Copy offer before receiving
-                    // the corresponding DragEnded for the local source.
-                    let own = std::mem::take(&mut session.own_offer) || session.outgoing.is_some();
-                    if own {
+                    // Reading the offered files can finish after another
+                    // grid drag starts. Keep the ownership seen at hover.
+                    if std::mem::take(&mut session.own_offer) {
                         own_paths.extend(paths);
                     } else if action == DropAction::Copy {
                         dropped.extend(paths);
