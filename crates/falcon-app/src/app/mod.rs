@@ -77,6 +77,8 @@ pub struct App {
     pub(crate) copied_tags: Option<Vec<String>>,
     /// Set while a drag out of the window is in progress.
     pub(crate) native_drag: Arc<std::sync::atomic::AtomicBool>,
+    #[cfg(target_os = "macos")]
+    _window_drag_monitor: Option<crate::window_drag::Monitor>,
     /// Background downloads of iCloud originals (`icloud.rs`).
     pub(crate) fetches: crate::icloud::Fetches,
     /// Open With lists by extension (`open_with.rs`).
@@ -256,6 +258,8 @@ impl App {
             quick: Default::default(),
             copied_tags: None,
             native_drag: Arc::default(),
+            #[cfg(target_os = "macos")]
+            _window_drag_monitor: crate::window_drag::Monitor::install(cc),
             imports: Default::default(),
             link_import: Default::default(),
             page_shots: Default::default(),
@@ -503,6 +507,7 @@ impl eframe::App for App {
             self.menu_bar.show(ui);
             self.draw(ui, frame);
         }
+        crate::window_drag::finish_frame(&ctx);
         self.quit_dialog(&ctx);
         // The web page sits over the viewer only in frames that asked for it.
         self.web.sync(&ctx, frame);
