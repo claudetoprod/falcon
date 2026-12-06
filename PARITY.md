@@ -350,7 +350,7 @@ Viewer and player keys (frames, volume, speed, ` zoom toggle, N comment, M mute,
 | Drag smart folders to reorder or nest | Done | ui/organize.rs `smart_row` | local |
 | Drag Quick Access entries to reorder them | Done | Reorder by dragging; folders and smart folders can be dragged in | local |
 | Drag items within a manually sorted folder to reorder them | Done | ui/organize.rs `manual_drag` | local |
-| Drag items out to Finder or other apps | Done | Native file copy in `ui/grid/drag_out.rs`. Finder passed on macOS, and file transfers passed on Ubuntu X11 and Wayland. Explorer passed on a hosted Windows runner. The installed app's Explorer check on physical Windows remains open. | local |
+| Drag items out to Finder or other apps | Done | Native file copy in `ui/grid/drag_out.rs`. Finder passed on macOS, and file transfers passed on Ubuntu X11 and Wayland. The installed Windows app copied two originals into Explorer on the ThinkPad. Both file hashes matched. The hosted tests also passed. | local |
 | Drag files from Finder onto the grid to import into the open folder | Done | app/mod.rs `draw`, app/import.rs `drop_files` | local |
 | Drag files from Finder onto a specific sidebar folder | Done | `app/import.rs` `drop_files` hit-tests the drop against folder rows (`drop_pos.rs`); files go into that folder, folders are ignored, as Eagle's `onDropFolder` | local |
 | Drag a Finder folder onto the sidebar to import it with its folder tree | Done | `folder_import.rs` plan and `app/import.rs` `import_folder_trees`: a drop on the sidebar's empty space makes a top-level folder tree and opens it; on the grid it imports flat, as Eagle's `onDropContainer` does | local |
