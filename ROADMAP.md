@@ -22,14 +22,22 @@ Of the 915 features in PARITY.md outside the online set, 908 are done and 7 are 
 
 ## macOS Release Milestones
 
-The first release target is a local asset manager that can open an existing Eagle library and preserve it through everyday edits. The parity checklist records implementation. The release checks below exercise those workflows on disposable libraries.
+The first release target is a Mac asset manager that can replace Eagle for daily work with an existing library.
+
+### Mac Handoff to Storytold
+
+A tester installs a versioned Falcon disk image on a clean supported Mac and opens a copy of a real Eagle library. The tester imports, organizes, searches, previews, and exports assets, then quits and reopens Falcon. The tester interrupts a save, opens the library again, and retries the edit. The same copy must open in Eagle with the expected original files, tags, and folder assignments.
+
+The handoff includes the disk image, the source commit, and a record of the results and agreed differences. An unresolved crash or data-loss defect in these workflows blocks the handoff. Windows and Linux use separate release checks. On Linux, check the same libraries against the Mac reference because Eagle has no Linux build.
 
 1. **Library recovery.** Interrupt a save, reopen the library, and retry the edit. Check originals, item records, folders, tags, and the modification index. Repeat during an import and during a batch of edits that touches several files.
 2. **Preview fidelity.** Start with the real files listed in [FORMATS.md](FORMATS.md). Compare embedded previews, dimensions, orientation, and playback. Record which formats use a sample, a stand-in, or a fallback.
 3. **Desktop workflows.** Exercise import, tagging, search, folder moves, trash and restore, preview, and export in the macOS app. Include a library switch during background work and a file that the previewer cannot open.
 4. **Distribution.** Test the packaged build and its bundled media libraries on a clean Mac. Record the architecture, macOS version, known differences, and any crashes or hangs. Sign and notarize the public build.
 
-On Apple Silicon, the CLI preserved the previous library metadata after a short write and after process termination during a write. The library opened again, and a second save succeeded. An interrupted batch or import still needs a separate recovery check.
+On Apple Silicon, the CLI preserved the previous library metadata after a short write and after process termination during a write. The library opened again, and a second save succeeded. A separate test stopped Falcon after it published an imported item but before it flushed the index. The library reopened with the original and its item record.
+
+A further test stopped a tag rename after Falcon wrote the first of 1,000 item records. The library reopened with one new tag and 999 old tags. After a retry, all 1,000 records had the new tag and every index timestamp matched its item record. The files and their folder assignments stayed intact. The same checks passed in an uninterrupted control.
 
 Windows and Linux can use the same library and recovery checks. Record platform-specific viewer and desktop results on the commit tested. When reviewing contributions, use the [contribution guide](CONTRIBUTING.md) to distinguish a bug in these workflows from a proposal that expands the product.
 
