@@ -26,13 +26,18 @@ pub(crate) const PLAYED: Color32 =
 /// The bar every viewer shares: the panels button, back, the counter and
 /// the item's name at the left; open, previous and next at the right.
 /// Returns where the name starts and the x left of what was drawn on the
-/// right, so a viewer can add its own controls there before `bar_name`
+/// right, so a viewer can add its own controls there before `bar_name_at`
 /// fits the name into what is left.
-pub(crate) fn bar_shell(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect) -> (f32, f32) {
+pub(super) fn bar_shell_at(
+    app: &mut App,
+    ui: &mut Ui,
+    item: &Item,
+    bar: Rect,
+    cy: f32,
+) -> (f32, f32) {
     let p = ui.painter().clone();
     p.rect_filled(bar, 0.0, t::p().main);
     window_drag(ui, bar, "viewer");
-    let cy = bar.center().y;
     // Leave room for the window buttons only when the bar starts at the
     // window's left edge (no sidebar beside it).
     let mut x = bar.left() + logic::bar_inset(bar.left() <= ui.ctx().content_rect().left() + 1.0);
@@ -101,7 +106,7 @@ pub(crate) fn bar_shell(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect) -> (
 }
 
 /// The item's name in the viewer bar, between `left` and `right`.
-pub(crate) fn bar_name(ui: &Ui, item: &Item, bar: Rect, left: f32, right: f32) {
+pub(super) fn bar_name_at(ui: &Ui, item: &Item, cy: f32, left: f32, right: f32) {
     let name = format!("{}.{}", item.name, item.ext);
     let g = galley(
         ui,
@@ -110,19 +115,14 @@ pub(crate) fn bar_name(ui: &Ui, item: &Item, bar: Rect, left: f32, right: f32) {
         t::p().text,
         (right - left - 12.0).clamp(0.0, 360.0),
     );
-    ui.painter().galley(
-        Pos2::new(left, bar.center().y - g.size().y / 2.0),
-        g,
-        t::p().text,
-    );
+    ui.painter()
+        .galley(Pos2::new(left, cy - g.size().y / 2.0), g, t::p().text);
 }
 
-/// The bar for viewers with no controls of their own in it (audio, font,
-/// video, the iCloud wait). Returns the x left of its right-hand buttons.
-pub(crate) fn top_bar(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect) -> f32 {
-    let (left, right) = bar_shell(app, ui, item, bar);
-    bar_name(ui, item, bar, left, right);
-    right
+/// The bar for viewers with no controls of their own in it.
+pub(super) fn top_bar(app: &mut App, ui: &mut Ui, item: &Item, bar: Rect, cy: f32) {
+    let (left, right) = bar_shell_at(app, ui, item, bar, cy);
+    bar_name_at(ui, item, cy, left, right);
 }
 
 impl App {
@@ -144,7 +144,7 @@ impl App {
         {
             let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "media-viewer");
             ui.painter().rect_filled(screen, 0.0, t::p().main);
-            let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+            let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
             let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
             // The background's right-click opens the item menu.
             let bg = ui.interact(area, ui.scope_id().with("media-bg"), Sense::click());
@@ -156,7 +156,7 @@ impl App {
             } else {
                 self.font_view(ui, lib, item, area);
             }
-            top_bar(self, ui, item, bar);
+            top_bar(self, ui, item, bar, cy);
         }
         true
     }

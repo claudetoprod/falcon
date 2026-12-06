@@ -69,11 +69,11 @@ impl App {
             full.y_range(),
             Stroke::new(1.0, t::p().divider),
         );
-        let header = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+        let (header, cy) = crate::window_drag::main_toolbar(ui.ctx(), full, false);
         window_drag(ui, header, "inspector");
         if icon_button(
             ui,
-            Pos2::new(full.right() - 24.0, header.center().y),
+            Pos2::new(full.right() - 24.0, cy),
             ic::PUSH_PIN,
             17.0,
             true,

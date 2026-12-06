@@ -895,25 +895,21 @@ impl App {
             let mixer = opening.then(|| self.audio.mixer()).flatten();
             !self.video.open(lib, item, &self.prefs, mixer.as_ref())
         };
+        let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "video-viewer");
+        ui.painter().rect_filled(screen, 0.0, t::p().main);
+        let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
+        let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         if unplayable {
-            let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "video-viewer");
-            ui.painter().rect_filled(screen, 0.0, t::p().main);
-            let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
-            let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
             self.cannot_play(ui, lib, item, area);
-            crate::ui::viewer::audio::top_bar(self, ui, item, bar);
+            crate::ui::viewer::audio::top_bar(self, ui, item, bar, cy);
             return true;
         }
         {
-            let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "video-viewer");
-            ui.painter().rect_filled(screen, 0.0, t::p().main);
-            let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
-            let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
             ui.interact(area, ui.scope_id().with("video-bg"), Sense::click());
             self.video_view(ctx, ui, lib, item, area);
             // Flip and rotate in the bar, as in Eagle's viewer toolbar.
-            let (name_x, mut right) = crate::ui::viewer::audio::bar_shell(self, ui, item, bar);
-            let cy = bar.center().y;
+            let (name_x, mut right) =
+                crate::ui::viewer::audio::bar_shell_at(self, ui, item, bar, cy);
             let keyed = |label: &str, cmd| self.shortcuts.tooltip(ui.ctx(), label, cmd);
             let tip = format!(
                 "{}\n{}",
@@ -947,7 +943,7 @@ impl App {
                 self.video.flipped = !self.video.flipped;
             }
             right -= 30.0;
-            crate::ui::viewer::audio::bar_name(ui, item, bar, name_x, right);
+            crate::ui::viewer::audio::bar_name_at(ui, item, cy, name_x, right);
         }
         true
     }

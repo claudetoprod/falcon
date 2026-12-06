@@ -12,7 +12,7 @@ use crate::theme::{self as t, font};
 impl App {
     pub(crate) fn drop_hint(&mut self, ctx: &egui::Context) {
         let dragging = ctx.input(|i| !i.raw.hovered_files.is_empty());
-        let ours = self.native_drag.load(std::sync::atomic::Ordering::Relaxed);
+        let ours = self.native_drag.active();
         if !dragging || ours || self.ws.lib.is_none() {
             return;
         }

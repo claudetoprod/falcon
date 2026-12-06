@@ -1,8 +1,9 @@
 //! The tag context menu.
 
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, Id, RichText, Ui};
 use falcon_library::Library;
 
+use crate::app::state::TagRename;
 use crate::app::{Action, App, Confirm};
 use crate::locale::{tr, tr_n};
 use crate::logic::Scope;
@@ -10,7 +11,7 @@ use crate::theme::{self as t};
 
 impl App {
     /// The menu of picked tags on the All Tags page, after Eagle's.
-    pub(crate) fn tags_menu(&mut self, ui: &mut Ui, lib: &Library, tags: &[String]) {
+    pub(crate) fn tags_menu(&mut self, ui: &mut Ui, lib: &Library, tags: &[String], chip: Id) {
         ui.set_min_width(200.0);
         let n = tags.len();
         if ui
@@ -47,7 +48,11 @@ impl App {
         if let [one] = tags
             && ui.button(tr("Rename…")).clicked()
         {
-            self.ws.tag_rename = Some((one.clone(), one.clone()));
+            self.ws.tag_rename = Some(TagRename {
+                chip,
+                from: one.clone(),
+                text: one.clone(),
+            });
         }
         if n > 1 {
             let merge = ui.add_enabled(

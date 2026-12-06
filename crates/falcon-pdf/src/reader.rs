@@ -27,6 +27,32 @@ pub struct Document {
     pub(crate) text_cache: RefCell<Option<(usize, Arc<PageText>)>>,
 }
 
+pub(crate) fn read_pdf(path: &Path, limit_mib: u64) -> Result<Vec<u8>> {
+    let limit = limit_mib * 1024 * 1024;
+    let io_error = |error: std::io::Error| Error(error.to_string());
+    let too_large = || {
+        Error(format!(
+            "the PDF exceeds the {limit_mib} MiB input size limit"
+        ))
+    };
+    let file = std::fs::File::open(path).map_err(io_error)?;
+    let metadata = file.metadata().map_err(io_error)?;
+    if !metadata.is_file() {
+        return Err(Error("PDF input must be a file".into()));
+    }
+    if metadata.len() > limit {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    file.take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(io_error)?;
+    if bytes.len() as u64 > limit {
+        return Err(too_large());
+    }
+    Ok(bytes)
+}
+
 impl Document {
     pub fn open(path: &Path) -> Result<Self> {
         Self::open_with_password(path, None)
@@ -34,23 +60,11 @@ impl Document {
 
     pub fn open_with_password(path: &Path, password: Option<&str>) -> Result<Self> {
         // PdfCraft's CLI uses the same 512 MiB bound for a file it opens.
-        const MAX_INPUT: u64 = 512 * 1024 * 1024;
-        let file = std::fs::File::open(path).map_err(|error| Error(error.to_string()))?;
-        if file
-            .metadata()
-            .map_err(|error| Error(error.to_string()))?
-            .len()
-            > MAX_INPUT
-        {
-            return Err(Error("the PDF exceeds the 512 MiB input limit".into()));
-        }
-        let mut data = Vec::new();
-        file.take(MAX_INPUT + 1)
-            .read_to_end(&mut data)
-            .map_err(|error| Error(error.to_string()))?;
-        if data.len() as u64 > MAX_INPUT {
-            return Err(Error("the PDF exceeds the 512 MiB input limit".into()));
-        }
+        let bytes = read_pdf(path, 512)?;
+        Self::open_bytes(bytes, password)
+    }
+
+    pub(crate) fn open_bytes(data: Vec<u8>, password: Option<&str>) -> Result<Self> {
         let bytes = Arc::new(data);
         let info =
             pdfcraft_render::inspect(bytes.clone(), password).map_err(|error| match error {

@@ -91,7 +91,7 @@ impl App {
         let ui = &mut viewer_ui(parent, screen, "viewer");
         let p = ui.painter().clone();
         p.rect_filled(screen, 0.0, t::p().main);
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+        let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         let (area, gif_bar) = self.gif_split(item, area);
 
@@ -106,7 +106,7 @@ impl App {
             .or(page)
             .or_else(|| self.ws.loader.get(&id, Tier::Full).cloned())
             .or_else(|| self.ws.loader.get(&id, Tier::Preview).cloned());
-        self.image_canvas(ui, lib, item, tex, bar, area, gif_bar);
+        self.image_canvas(ui, lib, item, tex, bar, cy, area, gif_bar);
     }
 
     /// Eagle's "cannot preview" page: the file's type, a line saying so

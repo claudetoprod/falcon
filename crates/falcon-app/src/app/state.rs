@@ -144,7 +144,10 @@ pub(crate) struct Marquee {
 
 /// Ids being dragged from the grid.
 #[derive(Clone)]
-pub(crate) struct DragItems(pub(crate) Vec<String>);
+pub(crate) struct DragItems {
+    pub(crate) ids: Vec<String>,
+    pub(crate) grabbed: String,
+}
 
 /// Folders being dragged in the sidebar: the row the drag began on, and what
 /// moves with it (see [`crate::logic::TreeSel::dragged`]).
@@ -303,6 +306,13 @@ pub(crate) struct EditBuf {
     pub(crate) url: String,
 }
 
+/// The tag chip that opened the inline editor and the name typed there.
+pub(crate) struct TagRename {
+    pub(crate) chip: egui::Id,
+    pub(crate) from: String,
+    pub(crate) text: String,
+}
+
 /// Uncommitted multi-selection inspector text: the items, then the note
 /// and URL as shown (their shared value, or empty) and as typed.
 pub(crate) struct MultiEditBuf {
@@ -401,7 +411,7 @@ pub(crate) struct Workspace {
     pub(crate) dupes: crate::import_dupes::Queue,
     pub(crate) dup_dialog: Option<crate::import_dupes::Dialog>,
     /// Tag being renamed on the All Tags page, with the new name so far.
-    pub(crate) tag_rename: Option<(String, String)>,
+    pub(crate) tag_rename: Option<TagRename>,
     pub(crate) tag_filter: String,
     /// The enlarged preview of a hovered card (see `hover.rs`).
     pub(crate) hover: crate::hover::Hover,

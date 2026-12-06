@@ -412,9 +412,8 @@ impl App {
         );
 
         // Header: traffic lights on the left, actions on the right.
-        let header = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+        let (header, cy) = crate::window_drag::main_toolbar(ui.ctx(), full, false);
         window_drag(ui, header, "sidebar");
-        let cy = header.center().y;
         let r = full.right();
         if icon_button(
             ui,
@@ -751,7 +750,7 @@ impl App {
                         if kind == "folder" {
                             drop_highlight(ui, &resp, 0, true);
                             if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-                                self.drop_items_on_folder(ui, lib, &d.0, id);
+                                self.drop_items_on_folder(ui, lib, &d.ids, id);
                             }
                             if let Some(ids) = crate::ui::plugin_drag::take_drop(
                                 ui.ctx(),
@@ -990,7 +989,7 @@ impl App {
                 });
                 drop_highlight(ui, &resp, 0, false);
                 if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-                    self.ws.actions.push(Action::Trash(d.0.clone(), true));
+                    self.ws.actions.push(Action::Trash(d.ids.clone(), true));
                 }
             }
             if resp.clicked() {
@@ -1098,7 +1097,7 @@ impl App {
         }
         drop_highlight(ui, &resp, depth, true);
         if let Some(d) = resp.dnd_release_payload::<DragItems>() {
-            self.drop_items_on_folder(ui, lib, &d.0, &f.id);
+            self.drop_items_on_folder(ui, lib, &d.ids, &f.id);
         }
         if let Some(ids) = crate::ui::plugin_drag::take_drop(
             ui.ctx(),

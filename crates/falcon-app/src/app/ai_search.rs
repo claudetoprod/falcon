@@ -268,14 +268,18 @@ impl App {
         }
     }
 
+    pub(super) fn ai_drop_target(&self, at: Option<Pos2>) -> bool {
+        self.ws.viewer.is_none()
+            && at
+                .zip(self.ws.ai.search_rect)
+                .is_some_and(|(pos, rect)| rect.contains(pos))
+            && self.ai_ready()
+    }
+
     /// A file dropped on the search box is searched by, not imported.
     /// Returns the drop when it's for the import.
     pub(crate) fn ai_take_drop(&mut self, dropped: Vec<PathBuf>, at: Option<Pos2>) -> Vec<PathBuf> {
-        let on_box = self.ws.viewer.is_none()
-            && at
-                .zip(self.ws.ai.search_rect)
-                .is_some_and(|(pos, rect)| rect.contains(pos));
-        if !on_box || !self.ai_ready() {
+        if !self.ai_drop_target(at) {
             return dropped;
         }
         if let Some(first) = dropped.into_iter().find(|p| !p.is_dir()) {

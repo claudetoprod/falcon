@@ -75,8 +75,9 @@ pub struct App {
     /// Eagle's in-app tag clipboard (Copy Tags), shared by the open
     /// libraries; the text also goes to the system clipboard.
     pub(crate) copied_tags: Option<Vec<String>>,
-    /// Set while a drag out of the window is in progress.
-    pub(crate) native_drag: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) native_drag: crate::ui::grid::drag_out::NativeDrag,
+    #[cfg(target_os = "macos")]
+    titlebar: Option<crate::window_drag::Titlebar>,
     /// Background downloads of iCloud originals (`icloud.rs`).
     pub(crate) fetches: crate::icloud::Fetches,
     /// Open With lists by extension (`open_with.rs`).
@@ -257,7 +258,9 @@ impl App {
             focus_folder_filter: false,
             quick: Default::default(),
             copied_tags: None,
-            native_drag: Arc::default(),
+            native_drag: Default::default(),
+            #[cfg(target_os = "macos")]
+            titlebar: crate::window_drag::Titlebar::install(cc),
             imports: Default::default(),
             link_import: Default::default(),
             page_shots: Default::default(),
@@ -439,6 +442,14 @@ pub(crate) fn lock(s: &Shared) -> std::sync::MutexGuard<'_, Library> {
     s.lock().unwrap_or_else(|p| p.into_inner())
 }
 
+#[cfg(target_os = "linux")]
+impl Drop for App {
+    fn drop(&mut self) {
+        // Also join the Wayland worker if eframe unwinds before on_exit.
+        crate::ui::grid::drag_out::shutdown();
+    }
+}
+
 impl eframe::App for App {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         self.save_state(storage);
@@ -446,6 +457,8 @@ impl eframe::App for App {
 
     fn on_exit(&mut self) {
         self.plugins.close_gracefully();
+        #[cfg(target_os = "linux")]
+        crate::ui::grid::drag_out::shutdown();
         // Unpacked web archives don't outlive falcon.
         crate::web_archive::remove_own();
     }
@@ -460,6 +473,8 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        #[cfg(target_os = "linux")]
+        let native_drops = crate::ui::grid::drag_out::observe(frame, &ctx);
         crate::dialog_owner::remember(frame);
         self.plugins.detect_inline_support(frame);
         // The red button or ⌘W on the window: like Eagle, falcon stays
@@ -501,16 +516,32 @@ impl eframe::App for App {
             self.hover_media.stop_all();
         }
         crate::vibrancy::sync_boxes(&ctx, t::p().panel, self.vibrancy_on());
+        #[cfg(target_os = "macos")]
+        if let Some(titlebar) = &self.titlebar {
+            titlebar.publish(&ctx);
+        }
         if self.lock.is_locked() {
+            #[cfg(target_os = "linux")]
+            {
+                self.imports.pending_native_drop = None;
+            }
             // Nothing but the lock screen acts while locked.
             let _ = crate::menu::take_clicks();
             self.lock_screen(ui);
         } else {
+            #[cfg(target_os = "linux")]
+            let native_drops = self.capture_native_drops(native_drops);
             self.menu_clicks(&ctx);
             #[cfg(not(target_os = "macos"))]
             self.menu_bar.show(ui);
-            self.draw(ui, frame);
+            self.draw(
+                ui,
+                frame,
+                #[cfg(target_os = "linux")]
+                native_drops,
+            );
         }
+        crate::window_drag::finish_frame(&ctx);
         self.quit_dialog(&ctx);
         if !ctx.input(|i| i.viewport().close_requested()) {
             self.plugins_tick(frame);
@@ -534,7 +565,12 @@ impl eframe::App for App {
 
 impl App {
     /// One frame of the main window.
-    pub(crate) fn draw(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+    fn draw(
+        &mut self,
+        ui: &mut Ui,
+        frame: &mut eframe::Frame,
+        #[cfg(target_os = "linux")] native_drops: Vec<import::ReadyNativeDrop>,
+    ) {
         let ctx = ui.ctx().clone();
         if ctx.cumulative_frame_nr() == 0 {
             // Come to the front on launch, like any Mac app.
@@ -587,7 +623,7 @@ impl App {
 
         self.run_backups();
         self.apply_outside_changes();
-        let dropped: Vec<PathBuf> = ctx.input(|i| {
+        let mut dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw
                 .dropped_files
                 .iter()
@@ -595,13 +631,13 @@ impl App {
                 .collect()
         });
         // Our own items dragged out and back in must not import twice.
-        let dragging_out = self.native_drag.load(std::sync::atomic::Ordering::Relaxed);
-        if !dropped.is_empty() && !dragging_out {
-            let at = crate::drop_pos::at_drop(&ctx);
-            let dropped = self.ai_take_drop(dropped, at);
-            if !dropped.is_empty() {
-                self.drop_files(dropped, at);
-            }
+        self.native_drag.filter_incoming(&mut dropped);
+        if !dropped.is_empty() {
+            self.drop_files(dropped, crate::drop_pos::at_drop(&ctx));
+        }
+        #[cfg(target_os = "linux")]
+        for drop in native_drops {
+            self.deliver_native_drop(drop);
         }
         self.pdf_keys(&ctx);
         self.notice_history_keys(&ctx);
@@ -750,11 +786,11 @@ impl App {
                     self.viewer(ui, lib, screen);
                 }
                 if self.ws.viewer.is_none() {
-                    let bar = Rect::from_min_size(full.min, vec2(full.width(), t::BAR_HEIGHT));
+                    let (bar, cy) = crate::window_drag::main_toolbar(&ctx, full, false);
                     let mut top = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-                    self.toolbar(&mut top, lib);
+                    self.toolbar(&mut top, lib, cy);
                     if !self.show_inspector {
-                        let c = Pos2::new(bar.right() - 24.0, bar.center().y);
+                        let c = Pos2::new(bar.right() - 24.0, cy);
                         if icon_button(
                             &mut top,
                             c,
@@ -807,7 +843,6 @@ impl App {
                 .then_some(self.ws.view.file.as_path()),
         );
         self.pdf.keep_only(self.ws.viewer.as_deref());
-        self.drag_out(&ctx, frame, lib);
         if self.ws.smart_dialog.is_some() {
             self.smart_dialog_ui(&ctx, lib);
         }
@@ -829,10 +864,18 @@ impl App {
         self.apply_actions(lib);
         self.end_frame_edits(lib);
         self.check_conflict(lib);
+        // Apply folder locks and edits before preparing the native file list.
+        let file_drag = self.drag_out(&ctx, frame, lib);
         self.ws.loader.keep_original(self.ws.viewer.as_deref());
         self.ws.loader.want(std::mem::take(&mut self.ws.frame_jobs));
         drop(guard);
         self.run_draw_commands(&ctx);
+        #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+        if let Some(drag) = file_drag {
+            self.start_file_drag(&ctx, frame, drag);
+        }
+        #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+        drop(file_drag);
         match self.switch_to.take() {
             Some(Switch::Open(p)) => {
                 self.request_switch(crate::ui::dialogs::switch_warning::Target::Open(p))

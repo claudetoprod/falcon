@@ -34,6 +34,8 @@ pub(crate) fn icon(ui: &Ui, center: Pos2, glyph: &str, size: f32, color: Color32
         .text(center, Align2::CENTER_CENTER, glyph, font(size), color);
 }
 
+pub(crate) const ICON_BUTTON_SIDE: f32 = 26.0;
+
 /// A bare icon button, as in Eagle's toolbars.
 pub(crate) fn icon_button(
     ui: &mut Ui,
@@ -43,7 +45,7 @@ pub(crate) fn icon_button(
     enabled: bool,
     tip: &str,
 ) -> Response {
-    let rect = Rect::from_center_size(center, Vec2::splat(26.0));
+    let rect = Rect::from_center_size(center, Vec2::splat(ICON_BUTTON_SIDE));
     let resp = ui.interact(
         rect,
         ui.scope_id().with(("icon", glyph, center.x as i32)),
@@ -83,14 +85,124 @@ pub(crate) fn window_drag(ui: &Ui, rect: Rect, id: &str) {
         ui.scope_id().with(("drag", id)),
         Sense::click_and_drag(),
     );
-    if resp.drag_started() {
+    if resp.drag_started() && !crate::window_drag::slider_owns_press(ui.ctx()) {
         ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
     }
-    if resp.double_clicked() {
+    if resp.double_clicked() && !crate::window_drag::slider_owns_press(ui.ctx()) {
         let max = ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::Maximized(!max));
     }
+}
+
+/// Draws a zoom slider inside its hit box and returns the picked fraction.
+pub(crate) fn zoom_slider(
+    ui: &Ui,
+    hit: Rect,
+    id: &str,
+    fraction: f32,
+    thumb_radius: f32,
+) -> Option<f32> {
+    crate::window_drag::register_slider(ui, hit);
+    // Leave room for the whole thumb at both limits of travel.
+    let track = hit.shrink2(vec2(thumb_radius, 0.0));
+    let response = ui.interact(hit, ui.scope_id().with(id), Sense::click_and_drag());
+    let picked = response
+        .interact_pointer_pos()
+        .filter(|_| response.dragged() || response.clicked())
+        .map(|pos| ((pos.x - track.left()) / track.width()).clamp(0.0, 1.0));
+    let thumb = Pos2::new(
+        track.left() + picked.unwrap_or(fraction).clamp(0.0, 1.0) * track.width(),
+        track.center().y,
+    );
+    let left = track.left_center();
+    let painter = ui.painter();
+    painter.line_segment(
+        [left, track.right_center()],
+        Stroke::new(2.0, t::p().divider),
+    );
+    painter.line_segment([left, thumb], Stroke::new(2.0, t::p().text_muted));
+    painter.circle_filled(thumb, thumb_radius, Color32::WHITE);
+    picked
+}
+
+#[cfg(test)]
+pub(crate) fn test_zoom_bar(initial: f32, side: f32, draw: impl Fn(&mut Ui, f32, &mut f32)) {
+    use std::cell::Cell;
+
+    use egui::{Event, PointerButton, RawInput, Shape, ViewportCommand, ViewportId};
+
+    let ctx = egui::Context::default();
+    t::install(&ctx);
+    let bar = Rect::from_min_size(Pos2::ZERO, vec2(400.0, t::BAR_HEIGHT));
+    let zoom = Cell::new(initial);
+    let frame = |events| {
+        let mut output = ctx.run_ui(
+            RawInput {
+                events,
+                ..Default::default()
+            },
+            |ui| {
+                window_drag(ui, bar, "toolbar");
+                let mut value = zoom.get();
+                draw(ui, bar.center().y, &mut value);
+                zoom.set(value);
+                crate::window_drag::finish_frame(ui.ctx());
+            },
+        );
+        output.textures_delta.clear();
+        output
+    };
+    let thumb = frame(Vec::new())
+        .shapes
+        .into_iter()
+        .find_map(|shape| match shape.shape {
+            Shape::Circle(circle) => Some(circle),
+            _ => None,
+        })
+        .expect("painted slider thumb");
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let drag = |start, end| {
+        let mut started = false;
+        for events in [
+            vec![Event::PointerMoved(start), button(start, true)],
+            vec![Event::PointerMoved(end)],
+            vec![button(end, false)],
+        ] {
+            started |= frame(events).viewport_output[&ViewportId::ROOT]
+                .commands
+                .contains(&ViewportCommand::StartDrag);
+        }
+        started
+    };
+    let start = thumb.center + vec2(side * (thumb.radius - 1.0), 0.0);
+    let end = thumb.center - vec2(side * 30.0, 0.0);
+    assert!(!drag(start, end), "a thumb drag must stay with the slider");
+    let after_thumb = zoom.get();
+    assert_ne!(after_thumb, initial);
+    let track = thumb.center - vec2(side * 42.0, 0.0);
+    assert!(!drag(track, track - vec2(side * 20.0, 0.0)), "track drag");
+    let after_track = zoom.get();
+    assert_ne!(after_track, after_thumb);
+    let blank = Pos2::new(20.0, bar.center().y);
+    assert!(drag(blank, blank + vec2(30.0, 0.0)), "empty toolbar drag");
+    for _ in 0..2 {
+        frame(vec![Event::PointerMoved(blank), button(blank, true)]);
+        let release = frame(vec![button(blank, false)]);
+        if release.viewport_output[&ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::Maximized(true))
+        {
+            assert_eq!(zoom.get(), after_track);
+            return;
+        }
+    }
+    panic!("a double-click on the empty toolbar must zoom the window");
 }
 
 /// A rounded input box with Eagle's field styling.

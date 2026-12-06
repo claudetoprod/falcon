@@ -24,7 +24,7 @@ use crate::locale::{tr, trf};
 use crate::logic::ViewZoom;
 use crate::textdoc::{self, Autosave};
 use crate::theme::{self as t, font};
-use crate::ui::viewer::audio::{bar_name, bar_shell};
+use crate::ui::viewer::audio::{bar_name_at, bar_shell_at};
 use falcon_library::templates::Template;
 
 /// Eagle's page: at most 920 points wide, 30 points of padding.
@@ -188,7 +188,7 @@ impl App {
         let now = ctx.input(|i| i.time);
         let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "text-viewer");
         ui.painter().rect_filled(screen, 0.0, t::p().main);
-        let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+        let (bar, cy) = crate::window_drag::main_toolbar(&ctx, screen, self.modes.presenting);
         let area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
         let editor_id = egui::Id::unique(("text-editor", &item.id));
         let title_id = egui::Id::unique(("text-title", &item.id));
@@ -371,8 +371,7 @@ impl App {
         }
 
         // The bar: the shared buttons, then the text size at the right.
-        let (left, mut right) = bar_shell(self, ui, item, bar);
-        let cy = bar.center().y;
+        let (left, mut right) = bar_shell_at(self, ui, item, bar, cy);
         if crate::ui::widgets::icon_button(
             ui,
             Pos2::new(right - 12.0, cy),
@@ -413,7 +412,7 @@ impl App {
             zoom = textdoc::zoom_step(zoom, false);
         }
         right = lx - 30.0;
-        bar_name(ui, item, bar, left, right);
+        bar_name_at(ui, item, cy, left, right);
         self.text_zoom = zoom;
         true
     }

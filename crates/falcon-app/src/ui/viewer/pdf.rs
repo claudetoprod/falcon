@@ -1796,7 +1796,7 @@ impl App {
         {
             let ui = &mut crate::ui::widgets::viewer_ui(parent, screen, "pdf-viewer");
             ui.painter().rect_filled(screen, 0.0, t::p().main);
-            let bar = Rect::from_min_size(screen.min, vec2(screen.width(), t::BAR_HEIGHT));
+            let (bar, cy) = crate::window_drag::main_toolbar(ctx, screen, self.modes.presenting);
             let mut area = Rect::from_min_max(Pos2::new(screen.left(), bar.bottom()), screen.max);
             ui.interact(area, ui.scope_id().with("pdf-bg"), Sense::click());
             let sidebar = self.pdf.sidebar;
@@ -1852,10 +1852,11 @@ impl App {
                     Status::Locked(wrong) => password_prompt(o, ui, area, wrong),
                 }
             }
-            let (name_x, mut right) = crate::ui::viewer::audio::bar_shell(self, ui, item, bar);
+            let (name_x, mut right) =
+                crate::ui::viewer::audio::bar_shell_at(self, ui, item, bar, cy);
             let mut present = false;
             if let Some(o) = self.pdf.open.as_mut().filter(|o| o.status == Status::Ready) {
-                let (tab, left) = toolbar(o, ui, bar, right - 8.0, self.pdf.sidebar);
+                let (tab, left) = toolbar(o, ui, cy, right - 8.0, self.pdf.sidebar);
                 self.pdf.sidebar = tab;
                 right = left;
                 present = std::mem::take(&mut o.present);
@@ -1878,7 +1879,7 @@ impl App {
             {
                 self.flash(note);
             }
-            crate::ui::viewer::audio::bar_name(ui, item, bar, name_x, right);
+            crate::ui::viewer::audio::bar_name_at(ui, item, cy, name_x, right);
         }
         true
     }
@@ -2393,11 +2394,10 @@ fn side_panel(o: &mut Open, ui: &mut Ui, side: Rect, tab: Tab, jobs: &mut Vec<Jo
 fn toolbar(
     o: &mut Open,
     ui: &mut Ui,
-    bar: Rect,
+    cy: f32,
     right: f32,
     mut sidebar: Option<Tab>,
 ) -> (Option<Tab>, f32) {
-    let cy = bar.center().y;
     let p = ui.painter().clone();
     // pdf.js's Tools menu, at the right end as in its toolbar.
     let menu = Rect::from_center_size(Pos2::new(right - 24.0, cy), vec2(48.0, 24.0));

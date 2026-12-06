@@ -27,8 +27,9 @@ rm -rf "$OUT"
 mkdir -p "$TREE/usr/bin" "$TREE/usr/lib/falcon" "$TREE/usr/share/applications" "$TREE/usr/share/doc/falcon" \
   "$TREE/usr/share/icons/hicolor/256x256/apps"
 
-install -m 755 target/release/falcon-app "$TREE/usr/bin/falcon-app"
-install -m 755 target/release/falcon-plugin-window "$TREE/usr/lib/falcon/falcon-plugin-window"
+BUILD_TARGET=${CARGO_TARGET_DIR:-target}
+install -m 755 "$BUILD_TARGET/release/falcon-app" "$TREE/usr/bin/falcon-app"
+install -m 755 "$BUILD_TARGET/release/falcon-plugin-window" "$TREE/usr/lib/falcon/falcon-plugin-window"
 # Falcon opens these at run time from lib/falcon beside bin, and they find each other through $ORIGIN.
 for lib in libdav1d.so.7 libavutil.so.59 libswresample.so.5 libavfilter.so.10 libavcodec.so.61 libavformat.so.61 libswscale.so.8; do
   install -m 644 "$FFMPEG/lib/$lib" "$TREE/usr/lib/falcon/$lib"
@@ -59,7 +60,7 @@ Package: falcon
 Version: $VERSION
 Architecture: amd64
 Maintainer: ClaudeToProd <maintainers@claudetoprod.invalid>
-Depends: libc6, libasound2t64 | libasound2
+Depends: libc6, libasound2t64 | libasound2, libxcursor1, libxi6, libxkbcommon-x11-0
 Recommends: xdg-utils, libwebkit2gtk-4.1-0 (>= 2.38)
 Section: graphics
 Priority: optional

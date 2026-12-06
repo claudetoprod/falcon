@@ -169,6 +169,11 @@ pub fn decode_bytes_within(data: &[u8], max_side: u32) -> Result<RgbaImage, Stri
     imp::decode_bytes_within(data, max_side.max(1))
 }
 
+/// Decodes an oriented preview from a local file with the same output bound.
+pub fn decode_within(path: &Path, max_side: u32) -> Result<RgbaImage, String> {
+    imp::decode_within(path, max_side.max(1))
+}
+
 fn readable_types() -> &'static [String] {
     static TYPES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     TYPES.get_or_init(imp::readable_types)
@@ -314,16 +319,30 @@ mod imp {
         // SAFETY: owned; no options.
         let src =
             unsafe { CGImageSource::with_data(&cf, None) }.ok_or("ImageIO can't read the data")?;
+        thumbnail(&src, max_side, false)
+    }
+
+    pub fn decode_within(path: &Path, max_side: u32) -> Result<RgbaImage, String> {
+        let src = open_source(path)?;
+        thumbnail(&src, max_side, true)
+    }
+
+    fn thumbnail(src: &CGImageSource, max_side: u32, transform: bool) -> Result<RgbaImage, String> {
         // SAFETY: the keys are constant CFStrings.
-        let (always, max) = unsafe {
+        let (always, max, with_transform) = unsafe {
             (
                 objc2_image_io::kCGImageSourceCreateThumbnailFromImageAlways,
                 objc2_image_io::kCGImageSourceThumbnailMaxPixelSize,
+                objc2_image_io::kCGImageSourceCreateThumbnailWithTransform,
             )
         };
         let opts = dict(vec![
             (&always.to_string(), obj(NSNumber::new_bool(true))),
             (&max.to_string(), obj(NSNumber::new_u32(max_side))),
+            (
+                &with_transform.to_string(),
+                obj(NSNumber::new_bool(transform)),
+            ),
         ]);
         // SAFETY: owned.
         let primary = unsafe { src.primary_image_index() };
@@ -476,6 +495,10 @@ mod imp {
     }
 
     pub fn decode_bytes_within(_: &[u8], _: u32) -> Result<RgbaImage, String> {
+        Err("ImageIO is only available on macOS".into())
+    }
+
+    pub fn decode_within(_: &Path, _: u32) -> Result<RgbaImage, String> {
         Err("ImageIO is only available on macOS".into())
     }
 
