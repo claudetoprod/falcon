@@ -22,7 +22,7 @@ The first release supports local window projects. Eagle also supports inspector 
 
 Falcon has its own built-in versions of six of Eagle's plugins: Actions (`ai-action`, including its AI steps), Export in Format (`custom-export`), Combine Images (`combine-images`), Eagle MCP (`mcp-server`), AI Models (`ai-sdk`) and AI Search (`ai-search`). None of them needs the plugin platform below.
 
-Search by Image (`eagle-plugin-search-by-image`) is the one left, and it isn't planned, because it only works by sending your images to outside search engines. AI Search covers similar images within your own library.
+Search by Image is a separate, optional plugin in development. It connects a selected image to a provider that the user chooses. AI Search finds similar images within the library.
 
 ## The plugin platform
 
@@ -69,7 +69,7 @@ All but Search by Image are plain local code with no outside service:
 | `mcp-server` | A local server on localhost built on falcon's HTTP API, for assistants on the same Mac |
 | `ai-search` | An on-device image and text embedding model with an open licence, run on the GPU through a Rust ML library such as `candle`. Only the one-off model download uses the network |
 | `ai-sdk` | API key settings for the same providers Eagle accepts (below) |
-| `eagle-plugin-search-by-image` | Not planned: it only works by sending images to outside search engines. Similar-image search in your own library comes from `ai-search` |
+| `eagle-plugin-search-by-image` | An optional external plugin for a user-selected reverse image search provider. Falcon AI Search covers similar images within the library. |
 
 ### AI Models (`ai-sdk`)
 

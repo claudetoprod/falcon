@@ -80,7 +80,7 @@ The Mac checklist records the following differences from Eagle. Some workflows s
 
 ## Later
 
-- **Plugins.** The Plugins menu imports local window projects. The Dashboard uses this interface. The Plugin Center, other plugin types, and external Search by Image are outside the current scope. [Plugin scope](PLUGINS.md)
+- **Plugins.** The Plugins menu imports local window projects. The Dashboard uses this interface. Search by Image is a separate optional plugin in development. The Plugin Center and other plugin types are later milestones. [Plugin scope](PLUGINS.md)
 - **Out of scope:** a GPU acceleration switch, Eagle's script and inject features, and every online feature.
 - **Formats beyond Eagle's set:** listed at the end of [FORMATS.md](FORMATS.md) and not planned.
 - **Linux:** the macOS-only parts still to bring over: a PDF engine and reader, web views, screen capture, HEIC, AVIF animation and JPEG XL decoding, QuickLook's thumbnails, Open With's app list, dragging out of the window, the tray icon and notifications. macOS stays the primary platform; Linux must always build and pass its tests.
