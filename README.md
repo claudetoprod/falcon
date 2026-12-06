@@ -87,7 +87,7 @@ Every screenshot here is the real app at work on public-domain art. The credits 
       <br>
       <sub>The viewer, between the sidebar and the inspector.<br><i>The Beach at Sainte-Adresse</i>, Claude Monet, 1867</sub>
       <h3>A viewer that keeps up</h3>
-      Zoom around the pointer, pan, fit or show actual size, and step through the library with the arrow keys. Animated GIFs play, and PDFs, PSD and AI files render at full resolution. Video (with an FFmpeg fallback that includes AV1), audio, fonts, text, 3D models with textures, IFC and web pages have viewers too.
+      Zoom around the pointer, pan, fit or show actual size, and step through the library with the arrow keys. Animated GIFs play, and PSD and AI files can render at full resolution. macOS and Linux share a PDF reader with search, text selection, and print. Video (with an FFmpeg fallback that includes AV1), audio, fonts, text, 3D models with textures, IFC and web pages have viewers too.
     </td>
   </tr>
   <tr>
@@ -158,7 +158,7 @@ cargo run -p falcon -- serve ~/Pictures/Inspiration.library     # local HTTP API
 | `falcon-server` | A local JSON HTTP API for scripts and tools, also built into the app |
 | `falcon-video` | Video playback and frame decoding through macOS's AVFoundation, falling back to `falcon-ffmpeg`, used by the app's viewer |
 | `falcon-ffmpeg` | The fallback video decoder and player over an LGPL FFmpeg opened at run time |
-| `falcon-pdf` | PDF pages, text, search and selection through macOS's PDFKit, used by the app's PDF reader |
+| `falcon-pdf` | PDF pages, text, search, selection and print through PdfCraft v0.23.2 on macOS and Linux |
 | `falcon-clip` | AI Search: on-device CLIP embeddings through candle, the model's download, the index and its worker |
 | `falcon-app` | The desktop app, drawn with egui |
 | `falcon-plugin-window` | The native window for a local HTML plugin |
