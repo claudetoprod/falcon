@@ -634,7 +634,9 @@ These are the defaults. All but the arrows, Esc, Tab, Z and the viewer's C, 0, 1
 
 Use the puzzle button in the library toolbar, or press **P** in the library grid. Select **Import Local Project…** and choose the folder that contains the plugin's `manifest.json`. Falcon adds the project to the Plugins menu and remembers its source folder across restarts. Select its name to open the plugin. Choose **Remove Local Project** to remove its registration. The project files stay in their folder.
 
-Dashboard is an optional example in `plugins/dashboard` in the Falcon source tree. Import that folder and select **Dashboard**. The window shows recent imports, pinned folders and library folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules. The dashboard settings apply to the plugin window.
+Authors can distribute community plugins in their own repositories or as ZIP files. Extract the ZIP or clone the repository before import. To update a plugin, close its window, replace its files in the same folder, and open it again.
+
+Dashboard is an optional plugin with its own source project. Import its `dashboard` folder and select **Dashboard**. The window shows recent imports, pinned folders, and folder covers. Select a regular folder to open it in Falcon. Select a smart folder to see the items that match its rules.
 
 Falcon checks library and folder locks before it returns records or thumbnails. The plugin window closes when you switch libraries, lock Falcon, or restrict access to a folder. Reopen the plugin from the toolbar to use it with the active library. Falcon supports local HTML window plugins that use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
 

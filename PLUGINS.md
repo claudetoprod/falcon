@@ -1,8 +1,8 @@
 # Plugins
 
-Falcon can import a local Eagle window plugin. The source folder stays with its owner and the plugin opens in a separate window. The Dashboard project uses this interface to show recent imports and pinned folders. [Local window plugins](docs/src/app.md#local-window-plugins)
+Falcon can import a local Eagle window plugin from any folder. Authors can develop and distribute plugins independently. Extract the author's ZIP file or clone the project, then import the folder that contains `manifest.json`. Falcon remembers its location and opens the plugin in a separate window. [Local window plugins](docs/src/app.md#local-window-plugins)
 
-The optional Dashboard adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+Dashboard is a separate plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
 
 ## Supported Window API
 
