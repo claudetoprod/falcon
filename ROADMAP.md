@@ -60,6 +60,12 @@ On Ubuntu 24.04.4, the `.deb` from `c838aa6b` installed in an alternate dpkg roo
 
 Hosted Windows tests on `c611b837f397002838925c3b3b49dbecc34945f8` opened `.\QA.library` by relative path and passed single-file and multi-file OLE transfer, expected original paths and hashes, Escape cancellation, retry, and Explorer copies. Absolute-path checks also passed. [Hosted run](https://github.com/claudetoprod/falcon/actions/runs/47646516341). This tested public source on a hosted runner. It does not test the private installer or a physical Windows desktop.
 
+### Physical Windows Library Transfer (2026-12-06)
+
+The Windows 11 Pro test machine received the same `c838aa6b` source tree as macOS and Ubuntu. Cargo read all 12 workspace members on Windows. The machine also received the disposable library that Ubuntu returned to the Mac. Its archive SHA-256 was `90f282ee2b6cd475662b1049e81f769ae3e87c6d8f671b9f716ec5e6621d92da`.
+
+After extraction on Windows, all seven original files matched the Mac baseline by SHA-256. The two folder IDs and names matched. Item IDs, tags, ratings, Trash state, and folder assignments also matched. This check used PowerShell to read the files. The Windows installer, the Falcon workflow, and the Eagle reopen remain open.
+
 ## Release Status
 
 The release target is a daily-use asset manager that opens existing Eagle libraries and preserves their contents. macOS is the first handoff to Storytold. Each operating system needs its own package and workflow checks. The [platform matrix](site/index.html#systems) lists differences by feature.
