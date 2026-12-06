@@ -18,8 +18,12 @@ use crate::theme::{self as t, font};
 
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(target_os = "windows")]
+mod windows;
 #[cfg(target_os = "macos")]
-use macos as native;
+use self::macos as native;
+#[cfg(target_os = "windows")]
+use self::windows as native;
 
 const GHOST_MAX_SIDE: f32 = 84.0;
 const GHOST_PAD: f32 = 4.0;
@@ -68,11 +72,11 @@ impl NativeDrag {
 }
 
 fn native_drag_supported(frame: &eframe::Frame) -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     {
         native::supported(frame)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = frame;
         false
@@ -140,8 +144,9 @@ impl App {
         }
     }
 
-    // The caller releases the library lock before starting a native session.
-    #[cfg(target_os = "macos")]
+    // Windows runs a native event loop until the drop. The caller releases
+    // the library lock before starting a native session on any platform.
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub(crate) fn start_file_drag(
         &mut self,
         ctx: &egui::Context,
