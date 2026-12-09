@@ -36,7 +36,7 @@ case "$(uname -s)" in
     plist=$app/Contents/Info.plist
     executable=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
     [ "$executable" = Falcon ] && [ -x "$app/Contents/MacOS/$executable" ] || fail "Missing Falcon executable"
-    lipo -verify_arch arm64 "$app/Contents/MacOS/$executable"
+    lipo "$app/Contents/MacOS/$executable" -verify_arch arm64
     [ -f "$app/Contents/Frameworks/libavformat.61.dylib" ] || fail "Missing FFmpeg in the app bundle"
     codesign --verify --deep --strict "$app"
     [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")" = "$base" ] ||
