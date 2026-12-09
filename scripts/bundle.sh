@@ -2,7 +2,13 @@
 # Builds falcon-app in release mode and wraps it in target/release/Falcon.app.
 set -e
 cd "$(dirname "$0")/.."
-cargo build --release -p falcon-app
+WEB_IFC=${FALCON_WEB_IFC_DIR:-target/web-ifc}
+if [ -f "$WEB_IFC/SOURCES.txt" ]; then
+  WORKER=$("${PYTHON:-python3}" scripts/build-app-with-ifc.py)
+else
+  cargo build --release -p falcon-app
+  WORKER=
+fi
 APP=target/release/Falcon.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -47,9 +53,7 @@ fi
 # web-ifc is built into falcon-ifc-worker when scripts/fetch-web-ifc.sh has fetched it;
 # the worker goes beside the app's binary, and its licence and those of the libraries it
 # builds against ship along.
-WEB_IFC=${FALCON_WEB_IFC_DIR:-target/web-ifc}
-WORKER=$(ls -t target/release/build/falcon-ifc-*/out/falcon-ifc-worker 2>/dev/null | head -n 1)
-if [ -f "$WEB_IFC/SOURCES.txt" ] && [ -n "$WORKER" ]; then
+if [ -n "$WORKER" ]; then
   cp "$WORKER" "$APP/Contents/MacOS/falcon-ifc-worker"
   codesign --force --sign - "$APP/Contents/MacOS/falcon-ifc-worker" 2>/dev/null
   LIC="$APP/Contents/Resources/web-ifc"

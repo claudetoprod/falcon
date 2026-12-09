@@ -29,7 +29,14 @@ VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 # The C runtime goes inside the programs, since a clean Windows may lack Visual C++'s DLLs.
 RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=+crt-static"
 export RUSTFLAGS
-cargo build --release -p falcon-app
+WEB_IFC=${FALCON_WEB_IFC_DIR:-target/web-ifc}
+if [ -f "$WEB_IFC/SOURCES.txt" ]; then
+  WORKER=$("${PYTHON:-python}" scripts/build-app-with-ifc.py)
+  WORKER=$(cygpath -u "$WORKER")
+else
+  cargo build --release -p falcon-app
+  WORKER=
+fi
 
 # Use the same target directory as Cargo. Keep the packages in this checkout.
 BUILD=$(cygpath -u "${CARGO_TARGET_DIR:-target}")/release
@@ -49,9 +56,7 @@ cp "$FFMPEG/COPYING.LGPLv2.1" "$FFMPEG/COPYING.dav1d" "$FFMPEG/COPYING.winpthrea
 
 # web-ifc is built into falcon-ifc-worker when scripts/fetch-web-ifc.sh has fetched it; the worker
 # goes beside the app, and its licence and those of the libraries it builds against ship along.
-WEB_IFC=${FALCON_WEB_IFC_DIR:-target/web-ifc}
-WORKER=$(ls -t "$BUILD"/build/falcon-ifc-*/out/falcon-ifc-worker.exe 2>/dev/null | head -n 1 || true)
-if [ -f "$WEB_IFC/SOURCES.txt" ] && [ -n "$WORKER" ]; then
+if [ -n "$WORKER" ]; then
   cp "$WORKER" "$APP/falcon-ifc-worker.exe"
   LIC=$APP/web-ifc
   mkdir -p "$LIC"

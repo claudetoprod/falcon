@@ -15,6 +15,7 @@ on:
       - crates/falcon-ifc/build.rs
       - 'crates/falcon-plugin-protocol/**'
       - 'crates/falcon-plugin-window/**'
+      - scripts/build-app-with-ifc.py
       - scripts/build-ffmpeg.sh
       - scripts/falcon.nsi
       - scripts/bundle.sh
