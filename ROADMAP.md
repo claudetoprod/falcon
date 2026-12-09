@@ -164,9 +164,9 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 | --- | --- | --- |
 | Apple Silicon Mac | Internal alpha passed on macOS 27. The final package contains the app that passed daily use, Finder export, recovery, and the Eagle round trip. | Test the minimum macOS version, sign with Developer ID, and notarize the public package. |
 | Ubuntu 24.04 x86-64 | Internal alpha passed. Clean installation, library creation and reopen, daily use on the ThinkPad, recovery, X11 and Wayland transfers, and the library exchange passed. The AppImage mounted through FUSE. | Test other distributions and older glibc versions before extending the support claim. |
-| Windows 11 x86-64 | Internal alpha passed on the ThinkPad. The installed app passed daily use, image zoom, PDF search, video playback, damaged-file handling, original export, Explorer copies, and the Eagle round trip. | Sign the installer for public release. |
+| Windows 11 x86-64 | Internal alpha passed on the ThinkPad. The installed app passed daily use, image zoom, PDF search, video playback, damaged-file handling, original export, Explorer copies, and the Eagle round trip. | Code signing remains open for a future release. The Windows 0.1.5 alpha installer is unsigned. |
 
-You can build the internal alpha from [the tested source](https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452). The download links install [Falcon v0.1.4](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4).
+You can build the internal alpha from [the tested source](https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452). The [Windows 0.1.5 alpha](https://github.com/claudetoprod/falcon/releases/tag/windows-v0.1.5) includes the December updates. Mac and Linux downloads install the earlier [0.1.4 alpha](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4).
 
 ### Development Verification (2026-12-05)
 

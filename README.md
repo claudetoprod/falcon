@@ -131,7 +131,7 @@ The installer checks the package against the SHA-256 checksum for the same relea
 
 **On a Mac with Apple Silicon,** [download the .dmg](https://claudetoprod.github.io/falcon/#mac), open it and drag Falcon to Applications. Falcon isn't notarised, so the first time you open it, click Open Anyway in System Settings ▸ Privacy & Security; the download page lists the other ways.
 
-**On 64-bit Windows,** [download the installer](https://claudetoprod.github.io/falcon/#windows) and run it. It installs for you alone, without admin rights. Or get the [portable .zip](https://claudetoprod.github.io/falcon/#windows-portable), unzip it anywhere and run `Falcon\falcon-app.exe`, with nothing to install. Falcon isn't code-signed, so on first run Windows SmartScreen warns you: click More info, then Run anyway. Some features aren't on Windows yet; the download page lists them.
+**On 64-bit Windows,** close Falcon and run the [0.1.5 installer](https://claudetoprod.github.io/falcon/#windows). It installs for your account and keeps your libraries. Windows 11 lists Falcon 0.1.5 under **Settings → Apps → Installed apps**. You can also extract the [portable ZIP](https://claudetoprod.github.io/falcon/#windows-portable) and run `Falcon\falcon-app.exe`. Both packages are unsigned.
 
 **On x86-64 Linux,** download the [AppImage](https://claudetoprod.github.io/falcon/#linux) or the [.deb package](https://claudetoprod.github.io/falcon/#deb). The Linux checks cover Ubuntu 24.04.
 
@@ -180,7 +180,7 @@ cargo run -p falcon -- serve ~/Pictures/Inspiration.library     # local HTTP API
 
 ## Status
 
-The public download is [Falcon v0.1.4](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4), an early alpha. The newer candidate `7d9f8b6a` passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. On each system, Falcon kept library edits after restart and exported files that matched the originals byte for byte. Eagle reopened the edited library on macOS and Windows. The [release status](ROADMAP.md#release-status) lists the checks and remaining release work.
+Windows users can download the [0.1.5 alpha](https://github.com/claudetoprod/falcon/releases/tag/windows-v0.1.5). The Mac and Linux downloads are the earlier [0.1.4 alpha](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4). Candidate `7d9f8b6a` passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. On each system, Falcon kept library edits after restart and exported files that matched the originals byte for byte. Eagle reopened the edited library on macOS and Windows. The [release status](ROADMAP.md#release-status) lists the checks and remaining release work.
 
 The [feature map](PARITY.md) compares Falcon with Eagle 4.0.0. The [format inventory](FORMATS.md) lists file support, and the [plugin guide](PLUGINS.md) describes local window plugins. Actions and Export in Format are built in. Back up your library before you try Falcon. Edit a library in one app at a time.
 

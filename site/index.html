@@ -210,7 +210,7 @@
     <div class="wrap">
       <div class="eyebrow">Download</div>
       <h2>Download Falcon</h2>
-      <p class="intro">These downloads install Falcon v0.1.4. Choose a package for your system. To update Falcon, download and install the new version. See <a href="#status" style="color: var(--accent)">Release Status</a> for the newer development build.</p>
+      <p class="intro">Windows downloads install Falcon 0.1.5 alpha. Mac and Linux downloads install Falcon 0.1.4. Choose a package for your system.</p>
       <div class="card terminal-install" id="terminal-install">
         <h3>Terminal Installer</h3>
         <p>Run this command on an Apple Silicon Mac or x86-64 Linux. It verifies the download and installs Falcon in <code>~/Applications/Falcon.app</code> on Mac or <code>~/.local/bin/falcon-app</code> on Linux. <a href="install.sh">View the script</a>.</p>
@@ -230,15 +230,15 @@
         </div>
         <div class="card" id="windows"><h4>Windows · x86-64 · installer</h4>
           <p><strong>For</strong> 64-bit Windows on x86-64 (Intel and AMD). There is no build for ARM yet, and only Windows 11 has been tried so far.</p>
-          <p><strong>Install</strong> Run <code>Falcon-x86_64-setup.exe</code>. It installs for you alone, without admin rights, in <code>%LOCALAPPDATA%\Programs\Falcon</code>, and adds Falcon to the Start menu. To remove it, use Add or remove programs; your libraries and settings stay.</p>
+          <p><strong>Install</strong> Close Falcon and run <code>Falcon-x86_64-setup.exe</code>. It installs for your account and keeps your libraries. In Windows 11, open Settings → Apps → Installed apps to check that Falcon shows 0.1.5.</p>
           <p><strong>First launch</strong> Falcon isn't code-signed, so Windows SmartScreen warns you the first time. Click More info, then Run anyway.</p>
-          <a class="btn btn-primary" href="https://github.com/claudetoprod/falcon/releases/latest/download/Falcon-x86_64-setup.exe">Download installer</a>
+          <a class="btn btn-primary" href="https://github.com/claudetoprod/falcon/releases/download/windows-v0.1.5/Falcon-x86_64-setup.exe">Download 0.1.5 installer</a>
         </div>
         <div class="card" id="windows-portable"><h4>Windows · x86-64 · portable .zip</h4>
           <p><strong>For</strong> the same Windows as the installer, when you'd rather not install anything.</p>
           <p><strong>Install</strong> Nothing to install: unzip <code>Falcon-x86_64-portable.zip</code> anywhere and run <code>Falcon\falcon-app.exe</code>. Its DLLs sit in <code>Falcon\lib</code>. To remove it, delete the folder; your libraries and settings live in the same places as with the installer.</p>
           <p><strong>First launch</strong> Falcon isn't code-signed, so Windows SmartScreen warns you the first time. Click More info, then Run anyway.</p>
-          <a class="btn btn-primary" href="https://github.com/claudetoprod/falcon/releases/latest/download/Falcon-x86_64-portable.zip">Download portable .zip</a>
+          <a class="btn btn-primary" href="https://github.com/claudetoprod/falcon/releases/download/windows-v0.1.5/Falcon-x86_64-portable.zip">Download 0.1.5 portable .zip</a>
         </div>
         <div class="card" id="linux"><h4>Linux · x86-64 · AppImage</h4>
           <p><strong>For</strong> most distributions from 2022 or newer, on 64-bit Intel and AMD.</p>
@@ -256,7 +256,7 @@
           <a class="btn btn-primary" href="https://github.com/claudetoprod/falcon/releases/latest/download/Falcon-x86_64.deb">Download .deb</a>
         </div>
       </div>
-      <p class="fine">Falcon is early alpha. The Mac app isn't notarised by Apple, the Windows downloads aren't code-signed, and the Linux packages aren't signed. <a href="https://github.com/claudetoprod/falcon/releases/latest/download/SHA256SUMS">SHA-256 checksums</a> · <a href="https://github.com/claudetoprod/falcon/releases">All releases</a></p>
+      <p class="fine">Falcon is early alpha. The Mac app isn't notarised by Apple, the Windows downloads aren't code-signed, and the Linux packages aren't signed. <a href="https://github.com/claudetoprod/falcon/releases/download/windows-v0.1.5/SHA256SUMS">Windows 0.1.5 checksums</a> · <a href="https://github.com/claudetoprod/falcon/releases/latest/download/SHA256SUMS">Mac and Linux checksums</a> · <a href="https://github.com/claudetoprod/falcon/releases">All releases</a></p>
     </div>
   </section>
 
@@ -473,7 +473,7 @@ tags:    2</pre>
     <div class="wrap">
       <div class="eyebrow">Status</div>
       <h2>Release Status</h2>
-      <p class="intro">Candidate <a href="https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452" style="color: var(--accent)"><code>7d9f8b6a</code></a> passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. The feature map below describes this candidate. The public download is <a href="https://github.com/claudetoprod/falcon/releases/tag/v0.1.4" style="color: var(--accent)">Falcon v0.1.4</a>, an earlier alpha.</p>
+      <p class="intro">Candidate <a href="https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452" style="color: var(--accent)"><code>7d9f8b6a</code></a> passed internal alpha on Apple Silicon macOS 27, Windows 11 x86-64, and Ubuntu 24.04 x86-64. The feature map below describes this candidate. Windows users can download the <a href="https://github.com/claudetoprod/falcon/releases/tag/windows-v0.1.5" style="color: var(--accent)">0.1.5 alpha</a> with these updates. The Mac and Linux downloads are the earlier <a href="https://github.com/claudetoprod/falcon/releases/tag/v0.1.4" style="color: var(--accent)">0.1.4 alpha</a>.</p>
       <p class="fine">Eagle on macOS is the feature reference. The public repository contains the <a href="https://github.com/claudetoprod/falcon/blob/main/ROADMAP.md" style="color: var(--accent)">roadmap</a>, <a href="https://github.com/claudetoprod/falcon/blob/main/PARITY.md" style="color: var(--accent)">feature checklist</a>, and <a href="https://github.com/claudetoprod/falcon/blob/main/FORMATS.md" style="color: var(--accent)">format inventory</a>.</p>
       <div class="status">
         <div class="card"><h4>Working today</h4>
