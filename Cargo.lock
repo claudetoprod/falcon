@@ -2522,7 +2522,7 @@ checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
 
 [[package]]
 name = "falcon"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "clap",
  "falcon-library",
@@ -2531,7 +2531,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-ai"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base64 0.22.1",
  "security-framework",
@@ -2542,7 +2542,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-app"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "accesskit_consumer",
  "arboard",
@@ -2593,7 +2593,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-clip"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "blake3",
  "candle-core",
@@ -2610,7 +2610,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-ffmpeg"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libloading",
  "tempfile",
@@ -2618,14 +2618,14 @@ dependencies = [
 
 [[package]]
 name = "falcon-ifc"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "falcon-library"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -2668,7 +2668,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-pdf"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "craft-pdf",
@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-plugin-protocol"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde",
  "serde_json",
@@ -2693,7 +2693,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-plugin-window"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "block2 0.6.2",
  "cap-std",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-server"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "base64 0.22.1",
  "falcon-library",
@@ -2735,7 +2735,7 @@ dependencies = [
 
 [[package]]
 name = "falcon-video"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "block2 0.6.2",
  "falcon-ffmpeg",

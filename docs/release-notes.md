@@ -1,3 +1,13 @@
+# Windows 0.1.5 Alpha
+
+Falcon 0.1.5 brings the December library and viewer updates to Windows x86-64. The PDF reader can search a document, display its first page in the grid, and save pages to a PDF. You can drag original files to Explorer and import local window plugins. The optional [Dashboard plugin](https://github.com/claudetoprod/falcon-dashboard) opens inside Falcon or in a separate window.
+
+Close Falcon and run `Falcon-x86_64-setup.exe` to install or update it for your account. The installer keeps your libraries and settings. After installation, open **Settings → Apps → Installed apps** in Windows 11 and check that Falcon shows **0.1.5**.
+
+For a portable copy, extract `Falcon-x86_64-portable.zip` and open `Falcon\falcon-app.exe`. Both downloads are unsigned. Windows SmartScreen can show an unknown publisher warning. The release includes a `SHA256SUMS` file for both downloads.
+
+# Falcon 0.1.4
+
 Falcon for Apple Silicon Macs, 64-bit Windows and 64-bit Linux. Falcon is early alpha. The Mac app isn't notarised by Apple, the Windows downloads aren't code-signed, and the Linux packages aren't signed.
 
 **New in 0.1.4:** on Windows, file dialogs can no longer hide behind Falcon's window and leave it looking frozen, as could happen when creating a first library. Renaming a folder selects its whole name, so typing replaces Untitled, and the in-window menus no longer cut off long items.
