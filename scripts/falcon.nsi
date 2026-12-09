@@ -2,6 +2,7 @@
 ; installs for the current user, needing no admin rights, into %LOCALAPPDATA%\Programs\Falcon.
 ;
 ;   VERSION          from Cargo.toml
+;   FILE_VERSION     four numeric components for Windows version resources
 ;   OUTFILE          the installer to write
 ;   ICON             the installer's and uninstaller's icon
 ;   FILES_INSTALL    generated: installs each file of the app folder
@@ -36,8 +37,8 @@ InstallDir "$LOCALAPPDATA\Programs\Falcon"
 InstallDirRegKey HKCU "${UNINST_KEY}" "InstallLocation"
 BrandingText "Falcon ${VERSION}"
 
-VIProductVersion "${VERSION}.0"
-VIFileVersion "${VERSION}.0"
+VIProductVersion "${FILE_VERSION}"
+VIFileVersion "${FILE_VERSION}"
 VIAddVersionKey "ProductName" "Falcon"
 VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"

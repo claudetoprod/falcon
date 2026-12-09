@@ -1,15 +1,15 @@
 name: Release
 
-# Pushing a tag like v0.1.0 builds the macOS, Linux and Windows packages and publishes them together
-# as a GitHub release, once all have built. The website links to the latest release's assets by their
-# fixed names. A pull request that changes the packaging builds them too, without publishing; the
-# packages are kept as the run's artifacts.
+# CI calls this workflow after the main branch tests pass. A version tag uses the same checks.
+# Packaging changes in a pull request produce artifacts for review.
 
 on:
+  workflow_call:
   push:
     tags: ['v*']
   pull_request:
     paths:
+      - .github/workflows/ci.yml
       - .github/workflows/release.yml
       - crates/falcon-app/build.rs
       - crates/falcon-ifc/build.rs
@@ -22,49 +22,108 @@ on:
       - scripts/package-linux.sh
       - scripts/package-macos.sh
       - scripts/package-windows.sh
+      - scripts/publish-build.sh
+      - scripts/stamp-build.sh
+      - scripts/test-unix-packages.sh
+      - scripts/test-windows-installer.ps1
 
 permissions:
   contents: read
 
+env:
+  FALCON_BUILD_NUMBER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_number || '' }}
+
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      unchanged: ${{ steps.inputs.outputs.unchanged }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.FALCON_BUILD_NUMBER != ''
+        with:
+          persist-credentials: false
+      - name: Compare With the Published Build
+        id: inputs
+        if: env.FALCON_BUILD_NUMBER != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if ! release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest"); then
+            exit 0
+          fi
+          tag=$(jq -er '
+            [.assets[] | select(.state == "uploaded") | .name] as $assets
+            | select((["Falcon-arm64.dmg", "Falcon-x86_64.AppImage", "Falcon-x86_64.deb",
+                "Falcon-x86_64-setup.exe", "Falcon-x86_64-portable.zip", "SHA256SUMS"] - $assets) == [])
+            | .tag_name' <<< "$release") || exit 0
+          git fetch --no-tags --depth=1 origin "refs/tags/$tag" || exit 0
+          if git diff --quiet FETCH_HEAD "$GITHUB_SHA" -- . \
+              ':(exclude)docs/' ':(exclude)site/' ':(exclude)README.md' ':(exclude)ROADMAP.md'; then
+            echo "Build inputs match $tag."
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+
   macos:
+    needs: prepare
+    if: needs.prepare.outputs.unchanged != 'true'
     # Apple Silicon. package-macos.sh builds for macOS 12 whatever macOS the runner has.
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: scripts/build-ffmpeg.sh
       - run: scripts/fetch-web-ifc.sh
+      - if: env.FALCON_BUILD_NUMBER != ''
+        run: scripts/stamp-build.sh
       - run: scripts/package-macos.sh
       - name: Test the FFmpeg inside the app
         run: FALCON_FFMPEG_DIR="$PWD/target/release/Falcon.app/Contents/Frameworks" cargo test -p falcon-ffmpeg
+      - run: scripts/test-unix-packages.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: macos
+          name: falcon-release-macos
+          overwrite: true
           path: target/macos/Falcon-arm64.dmg
           if-no-files-found: error
 
   linux:
+    needs: prepare
+    if: needs.prepare.outputs.unchanged != 'true'
     # The oldest supported Ubuntu, since packages only run on a glibc at least this new.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: sudo apt-get update && sudo apt-get install -y pkg-config libasound2-dev libwebkit2gtk-4.1-dev nasm zlib1g-dev python3-venv
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libwebkit2gtk-4.1-dev nasm zlib1g-dev python3-venv \
+            xvfb xauth mesa-vulkan-drivers libxcursor1 libxi6 libxkbcommon-x11-0
       - run: scripts/build-ffmpeg.sh
       - run: cargo test -p falcon-ffmpeg
+      - if: env.FALCON_BUILD_NUMBER != ''
+        run: scripts/stamp-build.sh
       - run: scripts/package-linux.sh
+      - run: scripts/test-unix-packages.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: linux
+          name: falcon-release-linux
+          overwrite: true
           path: |
             target/linux/Falcon-x86_64.AppImage
             target/linux/Falcon-x86_64.deb
           if-no-files-found: error
 
   windows:
+    needs: prepare
+    if: needs.prepare.outputs.unchanged != 'true'
     # FFmpeg builds with MSYS2's mingw-w64 and Falcon with Visual Studio's C++ tools. The shell sees
     # both, and the Python and cargo set up below. MSYS2 has no old versions to pin, so its packages
     # are named here and BUILD-INFO.txt records the compiler they came to.
@@ -74,6 +133,8 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
@@ -96,6 +157,8 @@ jobs:
       - run: scripts/build-ffmpeg.sh
       - run: cargo test -p falcon-ffmpeg
       - run: scripts/fetch-web-ifc.sh
+      - if: env.FALCON_BUILD_NUMBER != ''
+        run: scripts/stamp-build.sh
       - run: scripts/package-windows.sh
       - name: Test the FFmpeg inside the app folder
         run: FALCON_FFMPEG_DIR="$PWD/target/windows/Falcon" cargo test -p falcon-ffmpeg
@@ -105,9 +168,12 @@ jobs:
           "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf target/windows/Falcon-x86_64-portable.zip -C target/portable-test
           [ -f target/portable-test/Falcon/falcon-app.exe ] && [ -f target/portable-test/Falcon/lib/avformat-61.dll ]
           FALCON_FFMPEG_DIR="$PWD/target/portable-test/Falcon/lib" cargo test -p falcon-ffmpeg
+      - run: ./scripts/test-windows-installer.ps1
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
-          name: windows
+          name: falcon-release-windows
+          overwrite: true
           path: |
             target/windows/Falcon-x86_64-setup.exe
             target/windows/Falcon-x86_64-portable.zip
@@ -115,24 +181,23 @@ jobs:
 
   publish:
     needs: [macos, linux, windows]
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
+    concurrency:
+      group: falcon-publish-release
+      queue: max
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check the tag against the version
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Tag $GITHUB_REF_NAME doesn't match version $version" >&2; exit 1; }
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: falcon-release-*
           merge-multiple: true
-      - run: cd dist && sha256sum Falcon-arm64.dmg Falcon-x86_64.AppImage Falcon-x86_64.deb Falcon-x86_64-setup.exe Falcon-x86_64-portable.zip > SHA256SUMS
-      - name: Publish
+      - name: Publish Verified Packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" dist/Falcon-arm64.dmg dist/Falcon-x86_64.AppImage dist/Falcon-x86_64.deb dist/Falcon-x86_64-setup.exe dist/Falcon-x86_64-portable.zip dist/SHA256SUMS \
-            --title "Falcon $GITHUB_REF_NAME" --notes-file docs/release-notes.md
+        run: scripts/publish-build.sh

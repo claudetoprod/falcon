@@ -38,7 +38,7 @@
   : "${HOME:?Set HOME to your home directory}"
   tag_url=$(fetch -o /dev/null -w '%{url_effective}' "$release/latest")
   tag=${tag_url#"$release/tag/"}
-  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Could not find a stable release.'
+  [[ "$tag" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|build-[0-9]+-[0-9a-f]{12})$ ]] || fail 'Could not identify the latest Falcon release.'
   downloads="$release/download/$tag"
 
   mountpoint=

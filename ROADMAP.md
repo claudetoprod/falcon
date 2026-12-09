@@ -168,6 +168,12 @@ The release target is a daily-use asset manager that opens existing Eagle librar
 
 You can build the internal alpha from [the tested source](https://github.com/claudetoprod/falcon/tree/7d9f8b6a43539a9d68f9104bed9fba92972f1452). The [Windows 0.1.5 alpha](https://github.com/claudetoprod/falcon/releases/tag/windows-v0.1.5) includes the December updates. Mac and Linux downloads install the earlier [0.1.4 alpha](https://github.com/claudetoprod/falcon/releases/tag/v0.1.4).
 
+### Installer Publication
+
+CI tests each push to `main` on macOS, Windows, and Linux. When the build inputs differ from the latest complete release, native runners build the DMG, Windows installer, portable ZIP, AppImage, and Debian package. The runners check the packaged files and report failures in the same CI run.
+
+After all five packages pass, CI publishes them with their SHA-256 checksums in one GitHub release. Its tag identifies the CI run and source commit. The application version includes the build number. A failed build leaves the previous complete release available. [Release history](https://github.com/claudetoprod/falcon/releases)
+
 ### Development Verification (2026-12-05)
 
 On macOS 27.0, the Apple Silicon disk image at `ec1d7e65` passed the three-page PDF reader workflow. Next and Previous, zoom, search, a separate preview window, and Save as PDF worked. The output kept searchable text. The same package passed Search by Image copy, save, and cancel checks with an inert URL receiver. It made no provider request and uploaded no image.

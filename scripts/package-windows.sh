@@ -125,6 +125,7 @@ done
 # With a dash, not NSIS's usual slash, which the shell would take for a path to convert.
 "$NSIS/makensis.exe" -V2 -WX -INPUTCHARSET UTF8 \
   "-DVERSION=$VERSION" \
+  "-DFILE_VERSION=${VERSION%%+*}.${FALCON_BUILD_NUMBER:-0}" \
   "-DOUTFILE=$(cygpath -wa "$OUT/Falcon-x86_64-setup.exe")" \
   "-DICON=$(cygpath -wa crates/falcon-app/assets/Falcon.ico)" \
   "-DFILES_INSTALL=$(cygpath -wa "$INSTALL")" \
