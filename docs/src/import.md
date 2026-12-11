@@ -139,7 +139,7 @@ A folder's `tags` key holds its auto-tags. Eagle's code calls the list it applie
 - **`duration`.**
   - Audio is read with `falcon_library::audio`: the length the container gives, after trimming encoder priming (MP3 gapless headers, the MP4 edit list or `iTunSMPB`, the Opus pre-skip), or by adding up packet durations when the header has no count. Raw AAC is counted frame by frame. A file that doesn't decode gets no `duration`. Only Eagle's six audio formats get one.
   - mp4, mov, m4v, 3gp and f4v are read from the `mvhd` box (duration ÷ timescale).
-  - Other video formats are read through FFmpeg when it is installed (see [Video playback](video.md)), then fall back to Spotlight (`mdls`), which knows nothing about files in temporary folders.
+  - For other video formats, Falcon tries [FFmpeg](video.md) first. On macOS it can also use Spotlight (`mdls`) for indexed files. Falcon reads the width, height, and duration by field name because Spotlight can return them in any order.
   - Values can differ slightly from a browser's, for example around MP3 encoder padding.
 - **Video sizes.** `resolutionWidth` and `resolutionHeight` copy the item's `width` and `height`.
 - **`bpm`.** `tempo::bpm(path, ext)` estimates the tempo with falcon's own method rather than Eagle's beat tracker, over the same opening stretch (`tempo::analysed_seconds`):

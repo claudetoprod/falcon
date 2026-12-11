@@ -370,9 +370,8 @@ pub struct Spotlight {
 /// Reads pixel size and duration from Spotlight (`mdls`). Files Spotlight
 /// hasn't indexed, such as ones in temporary folders, give nothing.
 pub fn spotlight(path: &Path) -> Spotlight {
-    let out = std::process::Command::new("mdls")
+    let out = Command::new("mdls")
         .args([
-            "-raw",
             "-name",
             "kMDItemPixelWidth",
             "-name",
@@ -385,15 +384,37 @@ pub fn spotlight(path: &Path) -> Spotlight {
     let Ok(out) = out else {
         return Spotlight::default();
     };
-    let text = String::from_utf8_lossy(&out.stdout);
-    let vals: Vec<Option<f64>> = text.split('\0').map(|v| v.trim().parse().ok()).collect();
-    let get = |i: usize| vals.get(i).copied().flatten();
+    if !out.status.success() {
+        return Spotlight::default();
+    }
+    parse_spotlight_output(&String::from_utf8_lossy(&out.stdout))
+}
+
+// mdls can return duration before width, regardless of the requested order.
+fn parse_spotlight_output(text: &str) -> Spotlight {
+    let mut width = None;
+    let mut height = None;
+    let mut duration = None;
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let value = value.trim();
+        match key.trim() {
+            "kMDItemPixelWidth" => width = value.parse::<u32>().ok(),
+            "kMDItemPixelHeight" => height = value.parse::<u32>().ok(),
+            "kMDItemDurationSeconds" => {
+                duration = value
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|s| s.is_finite() && *s >= 0.0);
+            }
+            _ => {}
+        }
+    }
     Spotlight {
-        size: match (get(0), get(1)) {
-            (Some(w), Some(h)) if w > 0.0 && h > 0.0 => Some((w as u32, h as u32)),
-            _ => None,
-        },
-        duration: get(2),
+        size: width.zip(height).filter(|&(w, h)| w > 0 && h > 0),
+        duration,
     }
 }
 
@@ -838,6 +859,26 @@ pub fn redrawn(root: &Path, mut item: crate::model::Item) -> crate::Result<crate
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spotlight_reads_named_fields_in_any_order() {
+        let video = parse_spotlight_output(
+            "kMDItemDurationSeconds = 11.1\nkMDItemPixelHeight     = 900\nkMDItemPixelWidth      = 1440",
+        );
+        assert_eq!(video.size, Some((1440, 900)));
+        assert_eq!(video.duration, Some(11.1));
+
+        let photo = parse_spotlight_output(
+            "kMDItemPixelWidth = 1080\nkMDItemDurationSeconds = (null)\nkMDItemPixelHeight = 1350",
+        );
+        assert_eq!(photo.size, Some((1080, 1350)));
+        assert_eq!(photo.duration, None);
+
+        let partial =
+            parse_spotlight_output("kMDItemPixelWidth = (null)\nkMDItemDurationSeconds = 2");
+        assert_eq!(partial.size, None);
+        assert_eq!(partial.duration, Some(2.0));
+    }
 
     /// `qlmanage` hangs on a format with no generator; elsewhere it answers,
     /// which these accept too. Neither takes long or leaves a process.
