@@ -3,7 +3,7 @@
 //! the first of the folder's own items in the current sort order (skipping
 //! trashed, preview-less and text items and items in locked folders), and
 //! a folder with neither borrows the cover of its first subfolder that has
-//! one.
+//! one. Falcon also skips sidecar files when it chooses a cover automatically.
 
 use std::collections::HashSet;
 
@@ -21,12 +21,20 @@ use crate::logic::{self, Scope};
 use crate::theme::{self as t, font};
 use crate::ui::widgets::{ext_placeholder, galley};
 
+const SIDECAR_EXTENSIONS: &[&str] = &[
+    "xmp", "dop", "acr", "aae", "pp3", "on1", "cos", "nksc", "af~lock~", "tmp", "lock", "bak",
+];
+
 /// Whether an item may stand in as a folder's default cover.
 fn can_cover(item: &Item, locked: &HashSet<&str>) -> bool {
+    let ext = item.ext.trim().trim_start_matches('.');
     !item.is_deleted
         && item.ext != "txt"
         && item.extra.get("noPreview").and_then(|v| v.as_bool()) != Some(true)
         && !item.folders.iter().any(|f| locked.contains(f.as_str()))
+        && !SIDECAR_EXTENSIONS
+            .iter()
+            .any(|sidecar| ext.eq_ignore_ascii_case(sidecar))
 }
 
 /// Ids of password-protected folders.
@@ -560,6 +568,34 @@ mod tests {
         );
         let locked: HashSet<&str> = ["C"].into_iter().collect();
         assert_eq!(cover(&items, &child, OrderBy::Import, true, &locked), None);
+    }
+
+    #[test]
+    fn automatic_cover_skips_sidecars_but_an_explicit_cover_wins() {
+        let mut folder = Folder::new("F", "Photos", 0);
+        let mut photo = item("photo", "F", 1);
+        photo.ext = "heic".into();
+        let mut xmp = item("metadata", "F", 2);
+        xmp.ext = "XMP".into();
+        let mut dop = item("edits", "F", 3);
+        dop.ext = "dop".into();
+        let items = [photo, xmp, dop];
+        let locked = HashSet::new();
+
+        assert_eq!(
+            cover(&items, &folder, OrderBy::Import, true, &locked),
+            Some(&items[0])
+        );
+        assert_eq!(
+            cover(&items[1..], &folder, OrderBy::Import, true, &locked),
+            None
+        );
+
+        folder.cover_id = Some(items[1].id.clone());
+        assert_eq!(
+            cover(&items, &folder, OrderBy::Import, true, &locked),
+            Some(&items[1])
+        );
     }
 
     #[test]
