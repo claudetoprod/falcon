@@ -550,7 +550,7 @@ impl Worker {
         for job in jobs {
             // A damaged file that panics a decoder is one unreadable item,
             // not the end of the worker.
-            match std::panic::catch_unwind(|| thumbnail::decode(&job.picture)) {
+            match std::panic::catch_unwind(|| decode_for_search(&job.picture)) {
                 Ok(Ok(picture)) => {
                     pictures.push(picture);
                     good.push(job);
@@ -649,7 +649,7 @@ impl Worker {
             Query::Image(image) => self.embed_one(&image)?,
             Query::ImageFile(path) => {
                 let image =
-                    thumbnail::decode(&path).map_err(|e| SearchError::BadImage(e.to_string()))?;
+                    decode_for_search(&path).map_err(|e| SearchError::BadImage(e.to_string()))?;
                 self.embed_one(&image)?
             }
             Query::ImageBytes(bytes) => {
@@ -674,7 +674,7 @@ impl Worker {
                         } else {
                             entry.original
                         };
-                        let image = thumbnail::decode(&picture)
+                        let image = decode_for_search(&picture)
                             .map_err(|e| SearchError::BadImage(e.to_string()))?;
                         self.embed_one(&image)?
                     }
@@ -782,14 +782,27 @@ fn entry_of(item: &falcon_library::model::Item, root: &Path) -> Entry {
     Entry {
         id: item.id.clone(),
         trashed: item.is_deleted,
-        thumbnail: item
-            .info_dir(root)
-            .join(format!("{}_thumbnail.png", item.name)),
+        thumbnail: item.info_dir(root).join(item.thumbnail_name()),
         original: item.original_path(root),
     }
 }
 
-/// What says a file changed: its modified time and size.
+fn is_svg(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("svg"))
+}
+
+fn decode_for_search(path: &Path) -> Result<DynamicImage, thumbnail::ThumbError> {
+    const MAX_SVG_BYTES: u64 = 32 * 1024 * 1024;
+    const MAX_SVG_DIM: u32 = 4096;
+    if is_svg(path) {
+        thumbnail::render_svg_bounded(path, MAX_SVG_BYTES, MAX_SVG_DIM)
+    } else {
+        thumbnail::decode(path)
+    }
+}
+
+/// A change to either the file or its decoder invalidates its index entry.
 fn file_stamp(path: &Path) -> u64 {
     let Ok(meta) = std::fs::metadata(path) else {
         return 0;
@@ -799,5 +812,13 @@ fn file_stamp(path: &Path) -> u64 {
         .ok()
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis() as u64);
-    time ^ meta.len().rotate_left(48)
+    let stamp = time ^ meta.len().rotate_left(48);
+    // Retry SVG originals skipped by the old raster decoder once. Saved
+    // thumbnails use a .png path and keep their existing index entries.
+    const SVG_RASTER_STAMP_TAG: u64 = 0x5356_4732_0000_0000;
+    if is_svg(path) && stamp != 0 {
+        stamp ^ SVG_RASTER_STAMP_TAG
+    } else {
+        stamp
+    }
 }

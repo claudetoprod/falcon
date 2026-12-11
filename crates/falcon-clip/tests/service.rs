@@ -364,6 +364,63 @@ fn text_search_finds_by_meaning_and_similar_finds_by_picture() {
 }
 
 #[test]
+fn a_skipped_svg_without_a_thumbnail_is_indexed_once_and_matches_by_file() {
+    let f = Fixture::new();
+    let path = f.dir.path().join("red.SVG");
+    std::fs::write(
+        &path,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+        <rect width="32" height="32" fill="red"/></svg>"#,
+    )
+    .unwrap();
+    let id = f
+        .library
+        .lock()
+        .unwrap()
+        .import_file(&path, &ImportOptions::default())
+        .unwrap();
+    let picture = f.picture(&id);
+    assert!(picture.extension().unwrap().eq_ignore_ascii_case("svg"));
+    let before = snapshot(&f.root());
+
+    // Seed the skip record that the raster decoder wrote for this file.
+    let meta = std::fs::metadata(picture).unwrap();
+    let time = meta
+        .modified()
+        .unwrap()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let old_stamp = time.as_millis() as u64 ^ meta.len().rotate_left(48);
+    {
+        let mut index =
+            falcon_clip::store::Index::open(&f.index_dir(), &f.root(), "test-model", 3).unwrap();
+        index.skip(&id, old_stamp).unwrap();
+        index.flush().unwrap();
+    }
+    let start = || {
+        let service = f.service();
+        service.set_library(Some(f.library.clone()));
+        service.set_enabled(true);
+        assert_eq!(ready(&service, 1).skipped, 0);
+        service
+    };
+    let service = start();
+    assert_eq!(ids(&service, "red").first(), Some(&id));
+    drop(service);
+    let service = start();
+    assert_eq!(
+        f.pictures.load(Ordering::SeqCst),
+        1,
+        "reuse the saved vector"
+    );
+    let hits = service
+        .search_blocking(Query::ImageFile(path), 10, WAIT)
+        .unwrap();
+    assert_eq!(hits[0].id, id);
+    assert_eq!(snapshot(&f.root()), before);
+}
+
+#[test]
 fn indexing_resumes_after_a_restart_without_reading_pictures_again() {
     let f = Fixture::new();
     let red = f.add("red", [250, 10, 10]);

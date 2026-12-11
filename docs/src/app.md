@@ -453,6 +453,8 @@ The dialog, "Already in the library (N)", shows the existing item's thumbnail, n
 
 AI Search finds pictures by describing them ("black cat") or by showing a similar one, on the Mac. Eagle does this with a plugin and an outside service; falcon has it built in, and it stays off until the model is installed. Descriptions should be in English: the model was trained on English captions, and other languages work poorly or not at all.
 
+AI Search uses an SVG file's saved thumbnail when one exists. Otherwise, Falcon draws the SVG in memory and ignores links to external images. This also works when you choose an SVG for Visual Match. Falcon skips SVG originals above 32 MiB or with a rendered side above 4,096 pixels. The next index pass retries SVG originals that earlier versions skipped. You do not need to rebuild the index.
+
 The code is `crates/falcon-clip` (the model, its download, the index and the worker, so the rest of the workspace doesn't rebuild the ML dependencies), `crates/falcon-app/src/ai_search.rs` (the engine handle, one library's search, the Preferences pane) and `crates/falcon-app/src/app/ai_search.rs` (the `impl App` part).
 
 | Part | Behaviour |

@@ -217,7 +217,7 @@ impl App {
     /// The camera's Choose Image.
     pub(crate) fn ai_choose_image(&mut self) {
         let extensions = [
-            "jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "heic", "avif",
+            "jpg", "jpeg", "png", "webp", "gif", "bmp", "svg", "tif", "tiff", "heic", "avif",
         ];
         if let Some(path) = crate::dialog_owner::file_dialog()
             .set_title(tr("Choose Image"))

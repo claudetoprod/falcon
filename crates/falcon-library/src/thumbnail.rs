@@ -438,14 +438,52 @@ fn parse_svg(data: &[u8]) -> Result<resvg::usvg::Tree, ThumbError> {
 /// Renders an SVG. With `max`, it is drawn straight at [`target_size`];
 /// without, at its natural size.
 pub fn render_svg(data: &[u8], max: Option<u32>) -> Result<DynamicImage, ThumbError> {
+    render_svg_tree(&parse_svg(data)?, max, MAX_WEBP_SIDE * 2)
+}
+
+/// Renders an SVG file for background work. Ignore external images and
+/// cap the input size and both output dimensions before allocating pixels.
+pub fn render_svg_bounded(
+    path: &Path,
+    max_bytes: u64,
+    max_dim: u32,
+) -> Result<DynamicImage, ThumbError> {
+    use std::io::Read;
+
+    let meta = fs::metadata(path).map_err(ThumbError::new)?;
+    if !meta.is_file() || meta.len() > max_bytes {
+        return Err(ThumbError(
+            "Expected a regular SVG file within the size limit".into(),
+        ));
+    }
+    // Read plain XML only. Enforce the limit even if the file grows.
+    let mut xml = String::new();
+    fs::File::open(path)
+        .map_err(ThumbError::new)?
+        .take(max_bytes.saturating_add(1))
+        .read_to_string(&mut xml)
+        .map_err(ThumbError::new)?;
+    if xml.len() as u64 > max_bytes {
+        return Err(ThumbError("SVG file exceeds size limit".into()));
+    }
+    let tree =
+        resvg::usvg::Tree::from_data_nested(xml.as_bytes(), &resvg::usvg::Options::default())
+            .map_err(ThumbError::new)?;
+    render_svg_tree(&tree, Some(max_side("svg")), max_dim)
+}
+
+fn render_svg_tree(
+    tree: &resvg::usvg::Tree,
+    max: Option<u32>,
+    max_dim: u32,
+) -> Result<DynamicImage, ThumbError> {
     use resvg::tiny_skia::{Pixmap, Transform};
-    let tree = parse_svg(data)?;
     let natural = tree.size().to_int_size();
     let (w, h) = match max {
         Some(m) => target_size(natural.width(), natural.height(), m),
         None => (natural.width(), natural.height()),
     };
-    if w > MAX_WEBP_SIDE * 2 || h > MAX_WEBP_SIDE * 2 {
+    if w > max_dim || h > max_dim {
         return Err(ThumbError("SVG too large to render".into()));
     }
     let mut pixmap =
@@ -454,7 +492,7 @@ pub fn render_svg(data: &[u8], max: Option<u32>) -> Result<DynamicImage, ThumbEr
         w as f32 / tree.size().width(),
         h as f32 / tree.size().height(),
     );
-    resvg::render(&tree, transform, &mut pixmap.as_mut());
+    resvg::render(tree, transform, &mut pixmap.as_mut());
     let mut raw = Vec::with_capacity(pixmap.pixels().len() * 4);
     for p in pixmap.pixels() {
         let c = p.demultiply();
@@ -859,6 +897,33 @@ pub fn redrawn(root: &Path, mut item: crate::model::Item) -> crate::Result<crate
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bounded_svg_ignores_external_images_and_checks_size_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let external = dir.path().join("red.png");
+        RgbaImage::from_pixel(32, 32, image::Rgba([255, 0, 0, 255]))
+            .save(&external)
+            .unwrap();
+        let path = dir.path().join("blue.svg");
+        let data = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">
+              <rect width="32" height="32" fill="blue"/>
+              <image href="{}" width="32" height="32"/>
+            </svg>"#,
+            external.display()
+        );
+        fs::write(&path, data).unwrap();
+        let rendered = render_svg_bounded(&path, 1024, 32).unwrap().to_rgba8();
+        assert_eq!(rendered.get_pixel(16, 16).0, [0, 0, 255, 255]);
+        assert!(render_svg_bounded(&path, 16, 32).is_err());
+        fs::write(
+            &path,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10000" height="1"/>"#,
+        )
+        .unwrap();
+        assert!(render_svg_bounded(&path, 1024, 4096).is_err());
+    }
 
     #[test]
     fn spotlight_reads_named_fields_in_any_order() {
