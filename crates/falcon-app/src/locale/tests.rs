@@ -533,6 +533,19 @@ fn plural_rules() {
 }
 
 #[test]
+fn new_languages_load_their_own_catalogues() {
+    for (lang, label) in [(Lang::Id, "Buka"), (Lang::Ban, "Ungkab")] {
+        assert!(matches!(lookup(lang, "Open"), Some(Entry::Text(text)) if text == label));
+        assert_eq!(
+            Language::from(lang.code().to_owned()),
+            Language::Fixed(lang)
+        );
+        assert_eq!(lang.plural(1), "other");
+        assert_eq!(lang.plural(2), "other");
+    }
+}
+
+#[test]
 fn system_tags_map_to_languages() {
     assert_eq!(Lang::from_tag("en-US"), Some(Lang::En));
     assert_eq!(Lang::from_tag("de_AT.UTF-8"), Some(Lang::De));
@@ -542,6 +555,10 @@ fn system_tags_map_to_languages() {
     assert_eq!(Lang::from_tag("zh-HK"), Some(Lang::ZhTw));
     assert_eq!(Lang::from_tag("zh"), Some(Lang::ZhCn));
     assert_eq!(Lang::from_tag("ja-JP"), Some(Lang::Ja));
+    assert_eq!(Lang::from_tag("id-ID"), Some(Lang::Id));
+    assert_eq!(Lang::from_tag("id"), Some(Lang::Id));
+    assert_eq!(Lang::from_tag("ban-ID"), Some(Lang::Ban));
+    assert_eq!(Lang::from_tag("ban"), Some(Lang::Ban));
     assert_eq!(Lang::from_tag("pt-BR"), None);
     assert_eq!(Lang::from_tag(""), None);
 }

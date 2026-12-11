@@ -209,7 +209,7 @@ The Mac reference checklist reports 908 implemented features and seven accepted 
 - **Viewers:** images at full resolution, GIF and animated WebP and AVIF, video with an FFmpeg fallback that includes AV1 and keeps the pitch at other speeds, audio, fonts, a text editor, the PDF reader with its tools and its layer tree, interactive 3D with textures, full IFC through web-ifc, PSD and AI at full resolution, and live web pages and MHTML.
 - **File formats:** exactly Eagle's set, listed in [FORMATS.md](FORMATS.md).
 - **AI:** on-device AI Search, AI Models with Eagle's eight providers (tested for real on Ollama only), AI steps in Actions and a local MCP server, none of them yet seen on screen.
-- **App:** preferences panes, localisation into eight languages, sound effects, Actions and Export in Format built into the app, the local HTTP API and the command-line tool.
+- **App:** preferences panes, localisation into ten languages, sound effects, Actions and Export in Format built into the app, the local HTTP API and the command-line tool.
 
 ## macOS Release Milestones
 
@@ -263,7 +263,7 @@ The Mac checklist records the following differences from Eagle. Some workflows s
 - **Differences by design or by platform:** falcon's own font folder, tasks that keep running when you switch libraries (with a warning first), and decoders that only exist on macOS, so Linux and Windows go without them for now.
 - **Not yet checked on screen:** the switch warning, the screenshot notice with a real pointer, right-click Remove in the folder picker, and ⇧⌘J. Hover video's picture and the grayed web and 3D panes have been seen working; its sound and the blank documents in their own apps haven't been checked and aren't planned to be.
 - **Left out by decision:** a GPU acceleration switch, as falcon has only one graphics backend.
-- **Translation:** the eight languages are machine written and wait for a native read.
+- **Translation:** the nine translations need review by fluent speakers.
 
 ## Later
 

@@ -23,7 +23,7 @@ Falcon handles exactly Eagle's set of file formats. [FORMATS.md](https://github.
 - Folders, tags with a tag picker, smart folders, Quick Access, ratings, notes, undo and batch editing.
 - Keyword, filter and colour search, with marquee selection in four layouts.
 - Viewers for images at full resolution, video (with an FFmpeg fallback that includes AV1), audio, fonts, a text editor, PDFs with reader tools on macOS, Linux, and Windows, interactive 3D models with textures, normal, bump and emissive maps and transparency, full IFC through web-ifc, PSD and AI at full resolution, and live web pages and MHTML.
-- Preferences panes, the interface in eight languages (machine-written, waiting for a native read), sound effects, Actions, and Export in Format.
+- Preferences panes, the interface in ten languages (the translations need review by fluent speakers), sound effects, Actions, and Export in Format.
 - The local HTTP API and the command-line tool.
 
 ### Not there yet

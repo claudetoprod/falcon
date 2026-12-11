@@ -1,13 +1,14 @@
 # Localisation
 
-Falcon's interface comes in eight languages: English, Simplified Chinese,
-Traditional Chinese, Japanese, Korean, German, Spanish and Russian, the
-same set Eagle ships. The translations are falcon's own; none is taken
-from Eagle. Preferences ▸ General ▸ Language picks one, or Automatic,
-which follows the first of macOS's preferred languages (System Settings ▸
-General ▸ Language & Region) that falcon has, else English. A change
-shows at once, menu bar included, and Cancel switches back, as with the
-theme. `FALCON_LANG=ja` (any locale tag) overrides Automatic for one run.
+Falcon offers ten interface languages. They include English, Simplified Chinese,
+Traditional Chinese, Japanese, Korean, German, Spanish, Russian, Indonesian
+(Bahasa Indonesia), and Balinese (Basa Bali).
+
+Choose a language under Preferences ▸ General ▸ Language. Automatic uses the
+first supported language in the system preferences. If none matches, Falcon uses
+English. The selection takes effect immediately, including the menu bar. Cancel
+restores the previous selection. Set `FALCON_LANG=ban` to try Balinese for one
+run with Automatic selected.
 
 The code lives in `crates/falcon-app/src/locale/`, the files in
 `crates/falcon-app/locales/`.
@@ -69,8 +70,8 @@ other file maps keys to translations, sorted by key:
 A count's key is its English plural form, and its value an object of the
 language's plural forms: `one` and `other` for German and Spanish, `one`,
 `few` and `many` for Russian (1, 21: `one`; 2–4, 22–24: `few`; the rest:
-`many`), `other` alone (or a plain string) for Chinese, Japanese and
-Korean. A key missing from a file shows in English.
+`many`), `other` alone (or a plain string) for Chinese, Japanese, Korean, Indonesian, and
+Balinese. A key missing from a file shows in English.
 
 The files are built into the binary with `include_str!`, so there is
 nothing to install, and they are parsed the first time their language is
