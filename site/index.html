@@ -98,6 +98,20 @@
   .card p { margin: 0; color: var(--muted); font-size: 15px; }
   .card .k { font-size: 26px; margin-bottom: 14px; }
 
+  /* Plugins */
+  .plugins { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 16px; }
+  .plugins .card { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .plugins h3 { display: flex; align-items: center; gap: 12px; font-size: 21px; margin: 0; }
+  .plugins svg { width: 42px; height: 42px; flex: none; padding: 9px; border-radius: 11px; background: var(--accent-soft); stroke: var(--accent); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .plugins .folder { margin-top: auto; }
+  .plugins code { color: var(--text); font-size: 14px; }
+  .plugin-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 15px; }
+  .plugin-links .btn { padding: 9px 14px; }
+  #plugins a:not(.btn) { color: var(--accent); }
+  #plugins a:not(.btn):hover { text-decoration: underline; }
+  .plugin-guide { margin: 20px 0 0; font-size: 16px; color: var(--muted); }
+  .plugin-guide strong { color: var(--text); }
+
   /* Code */
   .code { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   pre { margin: 0; background: #0b0c0e; border: 1px solid var(--rule); border-radius: var(--radius); padding: 22px; overflow-x: auto; font: 14px/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: #d7dae0; }
@@ -162,11 +176,14 @@
     .downloads.five > .card, .downloads.five > .card:nth-child(n+4) { grid-column: auto; }
   }
   @media (max-width: 520px) {
-    nav .wrap { gap: 16px; }
-    nav .links { gap: 16px; }
+    nav .wrap { gap: 12px; padding-inline: 14px; }
+    nav .links { gap: 12px; font-size: 14px; }
     .cards { grid-template-columns: 1fr; }
     header.hero { padding-top: 64px; }
     section { padding-top: 80px; }
+  }
+  @media (max-width: 400px) {
+    nav .brand span { display: none; }
   }
 </style>
 </head>
@@ -174,8 +191,9 @@
 
 <nav>
   <div class="wrap">
-    <a class="brand" href="#top"><img src="brand/falcon-icon-256.png?v=3" alt="">Falcon</a>
+    <a class="brand" href="#top" aria-label="Falcon"><img src="brand/falcon-icon-256.png?v=3" alt=""><span>Falcon</span></a>
     <div class="links">
+      <a href="#plugins">Plugins</a>
       <a href="book/">Docs</a>
       <a href="https://github.com/claudetoprod/falcon">GitHub</a>
       <a href="#download">Download</a>
@@ -429,6 +447,52 @@ cargo run --release -p falcon-app</pre>
     </div>
   </section>
 
+  <section id="plugins" aria-labelledby="plugins-title">
+    <div class="wrap">
+      <h2 id="plugins-title">Plugins</h2>
+      <p class="intro">Install any of these plugins with the <a href="https://github.com/claudetoprod/falcon/releases/latest">latest Falcon release</a>. You can use them separately or together.</p>
+      <div class="plugins">
+        <article class="card">
+          <h3>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="10" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="17" width="7" height="4" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="1.5"/></svg>
+            Dashboard
+          </h3>
+          <p>Browse recent imports and pinned folders in one place. Select <strong>Home</strong> in the sidebar or open Dashboard in a separate window.</p>
+          <p class="folder">Import folder <code>dashboard</code></p>
+          <div class="plugin-links">
+            <a class="btn btn-ghost" href="https://github.com/claudetoprod/falcon-dashboard/archive/refs/heads/main.zip" aria-label="Download Dashboard ZIP">Download ZIP</a>
+            <a href="https://github.com/claudetoprod/falcon-dashboard" aria-label="Dashboard on GitHub">GitHub ↗</a>
+          </div>
+        </article>
+        <article class="card">
+          <h3>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5l2 2h5v10H3zM18 9l3 3-3 3"/></svg>
+            Breadcrumbs
+          </h3>
+          <p>See the folder path below the grid or viewer. Click a parent folder to go there. Select <strong>Plugins → Breadcrumbs</strong> to show the bar.</p>
+          <p class="folder">Import folder <code>breadcrumbs</code></p>
+          <div class="plugin-links">
+            <a class="btn btn-ghost" href="https://github.com/claudetoprod/falcon-breadcrumbs/archive/refs/heads/main.zip" aria-label="Download Breadcrumbs ZIP">Download ZIP</a>
+            <a href="https://github.com/claudetoprod/falcon-breadcrumbs" aria-label="Breadcrumbs on GitHub">GitHub ↗</a>
+          </div>
+        </article>
+        <article class="card">
+          <h3>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m15.5 15.5 6 6M4 14l4-4 3 3 2-2 3 3"/><circle cx="12" cy="7" r="1"/></svg>
+            Search by Image
+          </h3>
+          <p>Right-click an image and select <strong>Search by Image</strong>. Choose a provider, then paste or upload the image on its website.</p>
+          <p class="folder">Import folder <code>search-by-image</code></p>
+          <div class="plugin-links">
+            <a class="btn btn-ghost" href="https://github.com/claudetoprod/falcon-search-by-image/archive/refs/heads/main.zip" aria-label="Download Search by Image ZIP">Download ZIP</a>
+            <a href="https://github.com/claudetoprod/falcon-search-by-image" aria-label="Search by Image on GitHub">GitHub ↗</a>
+          </div>
+        </article>
+      </div>
+      <p class="plugin-guide">Extract the ZIP file to a permanent location. In Falcon, select <strong>Plugins → Import Local Project…</strong>. Choose the folder shown above that contains <code>manifest.json</code>. <a href="book/app.html#local-window-plugins">Plugin guide →</a></p>
+    </div>
+  </section>
+
   <section id="open">
     <div class="wrap">
       <div class="eyebrow">Open source</div>
@@ -485,7 +549,7 @@ tags:    2</pre>
             <li>Viewers for images, video, audio, fonts, text, PDFs, 3D models, PSD, AI and web pages</li>
             <li>Duplicates, region comments, rotate, flip and crop</li>
             <li>Actions and Export in Format, built into the app</li>
-            <li>Optional local window plugins, including Dashboard on Mac and Linux</li>
+            <li>Optional <a href="#plugins">plugins</a> for Home, folder navigation, and reverse image search</li>
             <li>Preferences panes, sound effects and eight interface languages</li>
             <li>Command-line tool and local HTTP API</li>
           </ul>
@@ -585,6 +649,7 @@ tags:    2</pre>
   <div class="wrap">
     <div>© 2026 Falcon contributors · MIT or Apache-2.0</div>
     <div class="links">
+      <a href="#plugins">Plugins</a>
       <a href="book/">Docs</a>
       <a href="https://github.com/claudetoprod/falcon">GitHub ↗</a>
       <a href="https://github.com/claudetoprod/falcon/blob/main/ROADMAP.md">Roadmap ↗</a>

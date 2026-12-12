@@ -672,9 +672,9 @@ With one footer plugin available, press **Option+Command+P** on macOS or **Ctrl+
 
 ### Search by Image
 
-Search by Image is a separate, optional plugin. Install it in a Falcon build with image handoff support.
+[Search by Image](https://github.com/claudetoprod/falcon-search-by-image) is an optional plugin. Install it in a Falcon build with image handoff support.
 
-1. Extract the plugin archive when you receive it as a ZIP file.
+1. [Download the plugin](https://github.com/claudetoprod/falcon-search-by-image/archive/refs/heads/main.zip) and extract the ZIP file to a permanent location.
 2. In Falcon, select **Plugins → Import Local Project…**. Choose the `search-by-image` folder that contains `manifest.json`.
 3. In the library, select one image, right-click it, and choose **Search by Image**.
 4. Check the preview and choose a provider.

@@ -38,7 +38,7 @@ Use `chevron` or `slash` for the separator. Set `height` to 20–40 logical poin
 
 ## Search by Image
 
-Search by Image is a separate, optional project. Use a Falcon build with image handoff support. The project has no public release yet. [Installation and use](docs/src/app.md#search-by-image)
+[Search by Image](https://github.com/claudetoprod/falcon-search-by-image) is an optional plugin. Use a Falcon build with image handoff support. [Installation and use](docs/src/app.md#search-by-image)
 
 Falcon opens the chooser for one eligible image in the item menu. The plugin prepares the image locally and opens the provider in your default browser when you select its action. The provider receives the image when you paste or upload it on the provider's page.
 
