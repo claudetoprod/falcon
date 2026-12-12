@@ -58,6 +58,8 @@ On Ubuntu 24.04.4, the `.deb` from `c838aa6b` installed in an alternate dpkg roo
 
 ### Hosted Windows Drag Test (2026-12-06)
 
+The [desktop test record](docs/retired-qa.md) describes the Windows pointer checks and the delayed file drop test on Linux Wayland.
+
 Hosted Windows tests on `c611b837f397002838925c3b3b49dbecc34945f8` opened `.\QA.library` by relative path and passed single-file and multi-file OLE transfer, expected original paths and hashes, Escape cancellation, retry, and Explorer copies. Absolute-path checks also passed. [Hosted run](https://github.com/claudetoprod/falcon/actions/runs/47646516341). This tested public source on a hosted runner. It does not test the private installer or a physical Windows desktop.
 
 ### Physical Windows Library Transfer (2026-12-06)
