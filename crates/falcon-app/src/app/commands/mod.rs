@@ -150,6 +150,7 @@ impl App {
         if ctx.memory(|m| m.focused().is_some()) {
             return;
         }
+        self.plugin_footer_key(ctx);
         pressed.retain(|c| *c != C::Preferences);
         // The rotate and flip keys act on the viewed item only, as Eagle's
         // handlers act on its current item; the menu still edits a grid

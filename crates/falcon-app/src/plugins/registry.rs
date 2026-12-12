@@ -1,4 +1,4 @@
-//! Local Eagle window projects. Registration stores a reference to the source folder.
+//! Local projects. Registration stores a reference to the source folder.
 
 use std::fs;
 use std::io::{self, Write};
@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::handoff;
+use super::{footer, handoff};
 use crate::locale::tr;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -16,6 +16,8 @@ pub(super) struct Project {
     pub manifest: Manifest,
     #[serde(skip)]
     source_valid: bool,
+    #[serde(skip)]
+    pub footer: Option<footer::Definition>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -23,7 +25,8 @@ pub(super) struct Manifest {
     pub id: String,
     pub name: String,
     pub version: String,
-    pub main: WindowEntry,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub main: Option<WindowEntry>,
     #[serde(flatten)]
     pub other: Map<String, Value>,
 }
@@ -72,23 +75,12 @@ impl Project {
         let file = project_file(&root, &root.join("manifest.json"))?;
         let manifest: Manifest =
             serde_json::from_reader(fs::File::open(file).map_err(|e| e.to_string())?)
-                .map_err(|e| format!("Invalid window plugin manifest: {e}"))?;
+                .map_err(|e| format!("Invalid plugin manifest: {e}"))?;
         if [manifest.id.as_str(), &manifest.name, &manifest.version]
             .iter()
             .any(|s| s.trim().is_empty())
         {
             return Err("The plugin needs an id, a name and a version.".into());
-        }
-        if manifest
-            .main
-            .other
-            .get("serviceMode")
-            .is_some_and(|v| v != &Value::Bool(false))
-        {
-            return Err(
-                "Falcon supports window plugins. This project requests a background service."
-                    .into(),
-            );
         }
         let platform = match std::env::consts::OS {
             "macos" => "mac",
@@ -111,37 +103,30 @@ impl Project {
             }
         }
         let mut manifest = manifest;
-        manifest.image_handoff()?;
-        let url = &manifest.main.url;
-        if url.starts_with("//") || url.contains([':', '\\', '?', '#']) {
-            return Err("main.url must name a local HTML file in the plugin folder.".into());
-        }
-        let relative = Path::new(url.trim_start_matches('/'));
-        if relative
-            .components()
-            .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
-            || !relative
-                .extension()
-                .and_then(|s| s.to_str())
-                .is_some_and(|ext| {
-                    ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
-                })
-        {
-            return Err("main.url must name a local HTML file in the plugin folder.".into());
-        }
-        project_file(&root, &root.join(relative))?;
-        manifest.main.url = relative
-            .components()
-            .filter_map(|c| match c {
-                Component::Normal(s) => s.to_str(),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-            .join("/");
+        let footer = if manifest.placement() == Some("footer") {
+            if manifest.main.is_some() || manifest.handoff_value().is_some() {
+                return Err("A footer project cannot use main or imageHandoff.".into());
+            }
+            let spec = manifest
+                .other
+                .get("falcon")
+                .and_then(|v| v.get("footer"))
+                .ok_or("A footer project needs falcon.footer.")?;
+            Some(footer::Definition::parse(spec)?)
+        } else {
+            manifest.image_handoff()?;
+            let window = manifest
+                .main
+                .as_mut()
+                .ok_or("A window project needs main.url.")?;
+            window.validate(&root)?;
+            None
+        };
         Ok(Self {
             root,
             manifest,
             source_valid: true,
+            footer,
         })
     }
 
@@ -162,23 +147,65 @@ impl Project {
     }
 
     pub fn is_home(&self) -> bool {
-        self.source_valid
-            && !self.is_image_handoff()
-            && self
-                .manifest
-                .other
-                .get("falcon")
-                .and_then(|v| v.get("placement"))
-                .and_then(Value::as_str)
-                == Some("home")
+        self.source_valid && !self.is_image_handoff() && self.manifest.placement() == Some("home")
     }
 
     pub fn is_image_handoff(&self) -> bool {
         self.source_valid && self.manifest.handoff_value().is_some()
     }
+
+    pub fn is_footer(&self) -> bool {
+        self.manifest.placement() == Some("footer")
+    }
+}
+
+impl WindowEntry {
+    fn validate(&mut self, root: &Path) -> Result<(), String> {
+        if self
+            .other
+            .get("serviceMode")
+            .is_some_and(|v| v != &Value::Bool(false))
+        {
+            return Err(
+                "Falcon supports window plugins. This project requests a background service."
+                    .into(),
+            );
+        }
+        let url = &self.url;
+        if url.starts_with("//") || url.contains([':', '\\', '?', '#']) {
+            return Err("main.url must name a local HTML file in the plugin folder.".into());
+        }
+        let relative = Path::new(url.trim_start_matches('/'));
+        if relative
+            .components()
+            .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+            || !relative
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|ext| {
+                    ext.eq_ignore_ascii_case("html") || ext.eq_ignore_ascii_case("htm")
+                })
+        {
+            return Err("main.url must name a local HTML file in the plugin folder.".into());
+        }
+        project_file(root, &root.join(relative))?;
+        self.url = relative
+            .components()
+            .filter_map(|c| match c {
+                Component::Normal(s) => s.to_str(),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("/");
+        Ok(())
+    }
 }
 
 impl Manifest {
+    fn placement(&self) -> Option<&str> {
+        self.other.get("falcon")?.get("placement")?.as_str()
+    }
+
     fn handoff_value(&self) -> Option<&Value> {
         self.other.get("falcon")?.get("imageHandoff")
     }
@@ -247,6 +274,21 @@ impl Registry {
 
     pub fn projects(&self) -> &[Project] {
         &self.projects
+    }
+
+    pub fn reload_footer(&mut self, id: &str) -> Result<(), String> {
+        let registered = self
+            .projects
+            .iter_mut()
+            .find(|p| p.manifest.id == id)
+            .ok_or_else(|| tr("This local plugin project is no longer registered").to_string())?;
+        let loaded = registered.reload()?;
+        if loaded.footer.is_none() {
+            return Err("This project does not provide a footer.".into());
+        }
+        *registered = loaded;
+        self.sort();
+        Ok(())
     }
 
     pub fn import(&mut self, folder: &Path) -> Result<(), String> {
@@ -326,7 +368,10 @@ mod tests {
         assert!(r.import(&copy).is_err());
         let mut r = Registry::from_dir(state.clone()).unwrap();
         assert_eq!(r.projects().len(), 1);
-        assert_eq!(r.projects()[0].manifest.main.url, "index.html");
+        assert_eq!(
+            r.projects()[0].manifest.main.as_ref().unwrap().url,
+            "index.html"
+        );
         assert_eq!(r.projects()[0].root, source.canonicalize().unwrap());
         r.remove("demo").unwrap();
         assert!(Registry::from_dir(state).unwrap().projects().is_empty());
@@ -344,6 +389,54 @@ mod tests {
             project(tmp.path(), "demo", entry);
             assert!(Project::read(tmp.path()).is_err());
         }
+    }
+
+    #[test]
+    fn footer_selection_survives_reload_and_removal_clears_it() {
+        use super::super::State;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let source = tmp.path().join("footer");
+        let state = tmp.path().join("state");
+        let manifest = serde_json::json!({
+            "id": "demo", "version": "1", "name": "Demo",
+            "falcon": {"placement": "footer", "footer": {
+                "segments": [{"source": "scopePath", "navigate": true}],
+                "separator": "slash", "height": 24, "maxLabelWidth": 300
+            }}
+        });
+        fs::create_dir(&source).unwrap();
+        fs::write(source.join("manifest.json"), manifest.to_string()).unwrap();
+
+        let mut registry = Registry::from_dir(state.clone()).unwrap();
+        registry.import(&source).unwrap();
+        let mut plugins = State {
+            registry: Some(Ok(registry)),
+            ..Default::default()
+        };
+        assert!(plugins.active_footer().is_none());
+        plugins.toggle_footer("demo").unwrap();
+        let selected = plugins.footer_id().map(str::to_owned);
+        plugins.toggle_footer("demo").unwrap();
+        assert!(plugins.active_footer().is_none());
+
+        let mut plugins = State {
+            registry: Some(Ok(Registry::from_dir(state).unwrap())),
+            ..Default::default()
+        };
+        plugins.restore_footer(selected);
+        let (id, footer) = plugins.active_footer().unwrap();
+        assert_eq!(id, "demo");
+        assert_eq!(footer.max_label_width, 300);
+        plugins.remove_project("demo").unwrap();
+        plugins.registry().unwrap().import(&source).unwrap();
+        assert!(plugins.active_footer().is_none());
+
+        let mut invalid = manifest;
+        invalid["falcon"]["footer"]["segments"][0]["source"] = "unknown".into();
+        fs::write(source.join("manifest.json"), invalid.to_string()).unwrap();
+        assert!(plugins.toggle_footer("demo").is_err());
+        assert!(plugins.active_footer().is_none());
     }
 
     #[test]

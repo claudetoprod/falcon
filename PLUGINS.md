@@ -1,10 +1,40 @@
 # Plugins
 
-Falcon can import a local Eagle window plugin. Authors can distribute plugins independently. Extract the author's ZIP file or clone the project, then import the folder that contains `manifest.json`. Falcon remembers the folder. A window plugin opens in its own window by default. [Local window plugins](docs/src/app.md#local-window-plugins)
+Falcon accepts local Eagle window plugins and native Falcon footer plugins. Authors can distribute plugins independently. Extract the author's ZIP file or clone the project, then import the folder that contains `manifest.json`. Falcon remembers the folder. A window plugin opens in its own window by default. [Local window plugins](docs/src/app.md#local-window-plugins)
 
-Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/claudetoprod/falcon/pull/24)
+Dashboard is an independent plugin that adapts Eyestetix's design for recent imports, pinned folders, and mosaic covers. Its manifest includes `"falcon": { "placement": "home" }`. Falcon uses this extension to put Home between the sidebar and the inspector. Select **Plugins → Open in New Window → Dashboard** for a separate window. Native Wayland uses the separate window. [Dashboard source and screenshots](https://github.com/claudetoprod/falcon-dashboard#home-dashboard-comparison) · [Original Dashboard proposal](https://github.com/Eyestetix/falcon/tree/8635af301bbe64cc469bbef076a44b986224c1ef)
 
 Desktop checks cover embedded Home on macOS, Ubuntu X11, and Windows 11. On Windows, a mouse click selected an asset in the Falcon inspector. Tab and Enter opened another asset in the Falcon viewer. The separate Dashboard window displayed the same library and selection. [Windows Dashboard input](ROADMAP.md#windows-dashboard-input-2026-12-06)
+
+## Native Footer Plugins
+
+A footer plugin adds a bar below the grid or viewer. Falcon draws the bar from the project’s `manifest.json`. The project needs no script, HTML file, or separate window. The footer has no access to the library files. [Breadcrumbs](docs/src/app.md#breadcrumbs) adapts the path bar from Eyestetix’s Falcon PR #19.
+
+The manifest specifies the order and behavior of the segments. This example shows a path with clickable folders and the name of the open item.
+
+```json
+{
+  "id": "example.path",
+  "name": "Path",
+  "version": "1.0.0",
+  "falcon": {
+    "placement": "footer",
+    "footer": {
+      "segments": [
+        { "source": "scopePath", "navigate": true },
+        { "source": "viewerItem" }
+      ],
+      "separator": "chevron",
+      "height": 24,
+      "maxLabelWidth": 400
+    }
+  }
+}
+```
+
+Use at least one source and specify each source only once. The `scopePath` source shows the current view or its folder path. Only this source accepts `"navigate": true`. By default, a segment has no action. The `viewerItem` source shows the item name only while the viewer is open. Falcon omits names that a folder lock protects.
+
+Use `chevron` or `slash` for the separator. Set `height` to 20–40 logical points and `maxLabelWidth` to 40–600 logical points. Omit `main` for a footer project. Use **Plugins → Import Local Project…** to register the folder. Falcon can display one footer at a time.
 
 ## Search by Image
 
@@ -21,7 +51,7 @@ macOS and Ubuntu 24.04 X11 tests passed image copy, image save, and cancellation
 
 ## Supported Window API
 
-A project needs a `manifest.json` with an ID, name, version, and local HTML entry in `main.url`. Falcon reads the entry when you launch the plugin. It supplies the Eagle lifecycle callbacks and a limited library API. Plugin code can read visible items and folders and ask Falcon to navigate. The library remains responsible for edits and access checks. An image handoff project can request a local preview and pass the selected image to a clipboard or save action after a user click.
+A window project needs a `manifest.json` with an ID, name, version, and local HTML entry in `main.url`. Falcon reads the entry when you launch the plugin. It supplies the Eagle lifecycle callbacks and a limited library API. Plugin code can read visible items and folders and ask Falcon to navigate. The library remains responsible for edits and access checks. An image handoff project can request a local preview and pass the selected image to a clipboard or save action after a user click.
 
 | Plugin operation | Falcon behavior |
 | --- | --- |
@@ -31,7 +61,7 @@ A project needs a `manifest.json` with an ID, name, version, and local HTML entr
 | Browse folders | `eagle.folder.open(id)` opens a regular folder. A smart folder's `getItems()` supplies its matching items. |
 | Save plugin settings | Each project has local storage for its own settings. |
 
-The first release supports local window projects. Eagle also supports inspector panels, format providers, background services, packaged plugins, and a Plugin Center. Those capabilities are outside the current Falcon implementation. Some Eagle plugins also need Electron or Node.js. The following inventory records Eagle's wider plugin features.
+The JavaScript API applies to local window projects. Eagle also supports inspector panels, format providers, background services, packaged plugins, and a Plugin Center. Those capabilities are outside the current Falcon implementation. Some Eagle plugins also need Electron or Node.js. The following inventory records Eagle's wider plugin features.
 
 ## Built-In Features
 

@@ -343,6 +343,7 @@ impl App {
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY))
             .unwrap_or_default();
         app.last_scopes = saved.last_scopes;
+        app.plugins.restore_footer(saved.plugin_footer);
         app.welcomed = crate::ui::dialogs::library::already_welcomed(
             saved.welcomed,
             saved.recent.len(),
@@ -761,6 +762,7 @@ impl App {
                 .show(ui, |ui| self.inspector(ui, lib));
             self.inspector_width = shown.response.rect.width();
         }
+        self.plugin_footer(ui, lib);
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE.fill(t::p().main))
             .show(ui, |ui| {

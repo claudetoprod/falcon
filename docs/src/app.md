@@ -662,6 +662,14 @@ Use **Preferences → General → Startup Destination** to choose **Home Dashboa
 
 Falcon checks library and folder locks before it returns records or thumbnails. The plugin session closes when you switch libraries, lock Falcon, or restrict access to a folder. Falcon opens a fresh session when the active library shows Home. Local HTML plugins use the documented API subset. [Plugin API and scope](https://github.com/claudetoprod/falcon/blob/main/PLUGINS.md)
 
+### Breadcrumbs
+
+Breadcrumbs is an optional [footer plugin](https://github.com/claudetoprod/falcon-breadcrumbs). It requires a Falcon build with native footer support. Extract the project. Select **Plugins → Import Local Project…** and choose the `breadcrumbs` folder that contains `manifest.json`. Select **Plugins → Breadcrumbs** to show the bar. Select it again to hide the bar. Falcon saves the selection.
+
+The bar shows the folder path below the grid. Select a parent folder to open it. In the viewer, the bar also shows the item name. Select a folder to close the viewer and return to that folder. Hover over a segment to see the full path. Scroll sideways to reach other segments in a long path.
+
+With one footer plugin available, press **Option+Command+P** on macOS or **Ctrl+Alt+P** on Windows and Linux to switch the bar on or off. A shortcut you already assigned takes priority. Use the Plugins menu to choose between multiple footers.
+
 ### Search by Image
 
 Search by Image is a separate, optional plugin. Install it in a Falcon build with image handoff support.

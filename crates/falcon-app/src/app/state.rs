@@ -101,6 +101,7 @@ pub(crate) struct Saved {
     pub(crate) tips_seen: bool,
     /// Emoji chosen as folder icons, kept here and not in the library.
     pub(crate) folder_emoji: crate::folder_emoji::FolderEmoji,
+    pub(crate) plugin_footer: Option<String>,
 }
 
 /// An inspector section whose title folds it away.
@@ -647,6 +648,7 @@ impl App {
             notices: self.notices.clone(),
             tips_seen: self.tips_seen,
             folder_emoji: self.folder_emoji.store.clone(),
+            plugin_footer: self.plugins.footer_id().map(str::to_owned),
         };
         eframe::set_value(storage, eframe::APP_KEY, &saved);
     }

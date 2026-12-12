@@ -1,3 +1,4 @@
+pub(crate) mod footer;
 mod handoff;
 mod home;
 #[cfg(target_os = "linux")]
@@ -29,6 +30,7 @@ enum Action {
     Open(String),
     OpenWindow(String),
     OpenForItem(String, ChosenItem),
+    ToggleFooter(String),
     Remove(String),
 }
 
@@ -64,6 +66,7 @@ pub(crate) struct State {
     binding: Option<Binding>,
     generation: u64,
     home: home::Home,
+    footer_id: Option<String>,
     handoff_clipboard: Option<arboard::Clipboard>,
 }
 
@@ -73,6 +76,46 @@ impl State {
             .get_or_insert_with(Registry::load)
             .as_mut()
             .map_err(|error| error.as_str())
+    }
+
+    pub(crate) fn restore_footer(&mut self, id: Option<String>) {
+        self.footer_id = id;
+    }
+
+    pub(crate) fn footer_id(&self) -> Option<&str> {
+        self.footer_id.as_deref()
+    }
+
+    fn active_footer(&mut self) -> Option<(&str, &footer::Definition)> {
+        let id = self.footer_id.as_deref()?;
+        let registry = self
+            .registry
+            .get_or_insert_with(Registry::load)
+            .as_ref()
+            .ok()?;
+        let project = registry
+            .projects()
+            .iter()
+            .find(|project| project.manifest.id == id)?;
+        Some((id, project.footer.as_ref()?))
+    }
+
+    fn toggle_footer(&mut self, id: &str) -> Result<(), String> {
+        self.footer_id = if self.footer_id() == Some(id) {
+            None
+        } else {
+            self.registry()?.reload_footer(id)?;
+            Some(id.to_owned())
+        };
+        Ok(())
+    }
+
+    fn remove_project(&mut self, id: &str) -> Result<(), String> {
+        self.registry()?.remove(id)?;
+        if self.footer_id() == Some(id) {
+            self.footer_id = None;
+        }
+        Ok(())
     }
 
     pub(crate) fn close_all(&mut self) {
@@ -189,6 +232,79 @@ impl App {
         self.plugins.home_project().is_some()
     }
 
+    pub(crate) fn plugin_footer(&mut self, ui: &mut Ui, lib: &Library) {
+        if self.modes.presenting
+            || self.lock.is_locked()
+            || self.quit.allowed
+            || self.ws.root.as_deref() != Some(lib.root())
+            || self.plugins.footer_id().is_none()
+        {
+            return;
+        }
+        let combined = self.combined_title();
+        let interactive = !self.any_modal_open();
+        let Some((id, definition)) = self.plugins.active_footer() else {
+            return;
+        };
+        let segments = definition.segments(
+            lib,
+            &self.ws.scope,
+            combined,
+            self.ws.viewer.as_deref(),
+            &self.ws.org.unlocked,
+        );
+        if let Some(target) =
+            crate::ui::plugin_footer::draw(ui, id, definition, segments, interactive)
+        {
+            self.ws.viewer = None;
+            self.go(target);
+        }
+    }
+
+    pub(crate) fn plugin_footer_key(&mut self, ctx: &egui::Context) {
+        if self.modes.presenting || self.ws.lib.is_none() || self.plugins.action.is_some() {
+            return;
+        }
+        let pressed = ctx.input(|input| {
+            input.events.iter().any(|event| {
+                let egui::Event::Key {
+                    key: egui::Key::P,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                    ..
+                } = event
+                else {
+                    return false;
+                };
+                modifiers.command
+                    && modifiers.alt
+                    && !modifiers.shift
+                    && !(modifiers.mac_cmd && modifiers.ctrl)
+                    && self.shortcuts.resolve(egui::Key::P, *modifiers).is_none()
+            })
+        });
+        if !pressed {
+            return;
+        }
+        let current = self.plugins.footer_id.clone();
+        let Ok(registry) = self.plugins.registry() else {
+            return;
+        };
+        let mut options = registry
+            .projects()
+            .iter()
+            .filter(|project| project.footer.is_some());
+        let active =
+            current.and_then(|id| options.clone().find(|project| project.manifest.id == id));
+        if let Some(project) = active.or_else(|| {
+            let first = options.next()?;
+            options.next().is_none().then_some(first)
+        }) {
+            self.plugins.action = Some(Action::ToggleFooter(project.manifest.id.clone()));
+        }
+    }
+
     pub(crate) fn plugins_button(&mut self, ui: &mut Ui, center: Pos2) {
         let tip = self
             .shortcuts
@@ -199,6 +315,7 @@ impl App {
         }
         egui::Popup::menu(&button).show(|ui| {
             let inline_supported = self.plugins.home.supported;
+            let footer_id = self.plugins.footer_id.clone();
             let projects = match self.plugins.registry() {
                 Ok(registry) => registry.projects(),
                 Err(error) => {
@@ -213,7 +330,14 @@ impl App {
             if !projects.is_empty() {
                 ui.separator();
                 for project in projects {
-                    if ui.button(&project.manifest.name).clicked() {
+                    if project.is_footer() {
+                        let mut shown = project.footer.is_some()
+                            && footer_id.as_deref() == Some(project.manifest.id.as_str());
+                        let checkbox = egui::Checkbox::new(&mut shown, &project.manifest.name);
+                        if ui.add_enabled(project.footer.is_some(), checkbox).changed() {
+                            action = Some(Action::ToggleFooter(project.manifest.id.clone()));
+                        }
+                    } else if ui.button(&project.manifest.name).clicked() {
                         action = Some(Action::Open(project.manifest.id.clone()));
                     }
                 }
@@ -261,6 +385,7 @@ impl App {
         match self.plugins.action.take() {
             Some(Action::Import) => self.import_local_plugin(),
             Some(Action::Remove(id)) => self.remove_local_plugin(&id),
+            Some(Action::ToggleFooter(id)) => self.toggle_plugin_footer(&id),
             Some(Action::Open(id)) => {
                 if !self.select_home_project(&id) {
                     open = Some((id, None));
@@ -385,12 +510,7 @@ impl App {
     }
 
     fn remove_local_plugin(&mut self, id: &str) {
-        match self
-            .plugins
-            .registry()
-            .map_err(str::to_owned)
-            .and_then(|r| r.remove(id))
-        {
+        match self.plugins.remove_project(id) {
             Ok(()) => {
                 if let Some(index) = self.plugins.windows.iter().position(|(key, _)| key == id) {
                     Session::finish([self.plugins.windows.remove(index).1]);
@@ -404,6 +524,13 @@ impl App {
             }
             Err(error) => self.plugin_error(tr("Could not remove plugin"), &error),
         }
+    }
+
+    fn toggle_plugin_footer(&mut self, id: &str) {
+        if let Err(error) = self.plugins.toggle_footer(id) {
+            self.plugin_error(tr("Could not open plugin"), &error);
+        }
+        self.ctx.request_repaint();
     }
 
     fn open_local_plugin(
@@ -472,7 +599,10 @@ impl App {
                 .filter(|item| handoff::eligible(item));
             handoff::Session::new(definition, item)
         });
-        let window = &manifest.main;
+        let window = manifest
+            .main
+            .as_ref()
+            .ok_or("This project does not open a window.")?;
         let config = WindowConfig {
             entry: std::path::PathBuf::from(&window.url),
             title: manifest.name.clone(),
